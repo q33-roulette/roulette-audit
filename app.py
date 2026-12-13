@@ -14,14 +14,24 @@ st.set_page_config(page_title="Roulette RNG Audit", layout="wide")
 st.title("🎰 Аудит RNG рулетки (0–36)")
 st.caption("Исследовательский инструмент: равномерность, случайность, бэктест стратегий")
 
-# ---------- CSS для компактных метрик и таблиц ----------
+# ---------- CSS ----------
 st.markdown("""
 <style>
+/* Метрики */
 div[data-testid="stMetricValue"] { font-size: 18px !important; }
 div[data-testid="stMetricLabel"] { font-size: 12px !important; }
 div[data-testid="stMetricDelta"] { font-size: 11px !important; }
 div[data-testid="stMetric"] { padding: 4px 8px !important; }
+
+/* Таблицы */
 div[data-testid="stDataFrame"] { font-size: 12px !important; }
+
+/* Отступы между блоками */
+.block-container { padding-top: 1.2rem; padding-bottom: 1.2rem; }
+hr { margin: 1rem 0 !important; }
+
+/* Заголовки секций */
+h3 { margin-top: 0.8rem !important; margin-bottom: 0.4rem !important; }
 </style>
 """, unsafe_allow_html=True)
 
@@ -105,7 +115,7 @@ if uploaded is not None:
     except Exception as e:
         st.sidebar.error(f"Ошибка загрузки: {e}")
 
-# ---------- Загрузка текущих данных ----------
+# ---------- Загрузка данных ----------
 try:
     df = pd.read_csv(DATA_FILE, names=["timestamp", "value"])
     df["value"] = df["value"].astype(int)
@@ -129,7 +139,7 @@ if len(df) == 0:
 
 values = df["value"].tolist()
 
-# ---------- Последние 10 чисел крупно ----------
+# ---------- Последние 10 чисел ----------
 st.subheader("Последние 10 чисел")
 last10 = values[-10:]
 cols = st.columns(10)
@@ -137,48 +147,36 @@ for i, v in enumerate(last10):
     c = color_of(v)
     bg = {"red": "#d62728", "black": "#222222", "green": "#2ca02c"}[c]
     cols[i].markdown(
-        f"<div style='background:{bg};color:white;font-size:24px;"
-        f"text-align:center;border-radius:50%;width:50px;height:50px;"
-        f"line-height:50px;margin:auto;'>{v}</div>",
+        f"<div style='background:{bg};color:white;font-size:22px;"
+        f"text-align:center;border-radius:50%;width:46px;height:46px;"
+        f"line-height:46px;margin:auto;'>{v}</div>",
         unsafe_allow_html=True,
     )
 
-st.write(f"**Всего значений: {len(values)}**")
-st.dataframe(df.tail(20), use_container_width=True, height=250)
-
-# ---------- Метрики (компактные) ----------
+# ---------- Метрики ----------
 observed, chi2, p_uni = uniformity_test(values)
 z, p_runs = runs_test(values)
 ac = autocorrelation(values)
 
-m1, m2, m3, _ = st.columns([1, 1, 1, 2])
-m1.metric("Хи-квадрат p", f"{p_uni:.3f}",
+m1, m2, m3, m4 = st.columns(4)
+m1.metric("Всего", len(values))
+m2.metric("Хи-квадрат p", f"{p_uni:.3f}",
           "ок" if p_uni > 0.05 else "смещ.")
-m2.metric("Runs test p",
+m3.metric("Runs test p",
           f"{p_runs:.3f}" if p_runs is not None else "—",
           "ок" if p_runs is not None and p_runs > 0.05 else "завис.")
-m3.metric("Автокорр. 1", f"{ac[0]:.2f}" if not np.isnan(ac[0]) else "—")
+m4.metric("Автокорр. 1", f"{ac[0]:.2f}" if not np.isnan(ac[0]) else "—")
 
-# ---------- Графики (уменьшены) ----------
-fig, axes = plt.subplots(1, 3, figsize=(15, 3))
+st.markdown("---")
 
+# ---------- Графики: 2 колонки ----------
+# Считаем агрегаты
 n = len(values)
 p0 = 1 / 37
 expected_count = n * p0
 sd = np.sqrt(n * p0 * (1 - p0))
 ci_low = expected_count - 1.96 * sd
 ci_high = expected_count + 1.96 * sd
-axes[0].bar(range(37), observed, color="steelblue")
-axes[0].axhline(expected_count, color="r", ls="--", linewidth=0.8, label="ожидание")
-axes[0].axhline(ci_low, color="orange", ls=":", linewidth=0.8, label="95% ДИ")
-axes[0].axhline(ci_high, color="orange", ls=":", linewidth=0.8)
-axes[0].set_title("Частота 0–36", fontsize=9)
-axes[0].tick_params(labelsize=6)
-axes[0].legend(fontsize=6)
-
-axes[1].plot(range(1, len(values)+1), values, marker="o", ms=2, linewidth=0.8, color="darkorange")
-axes[1].set_title("Последовательность", fontsize=9)
-axes[1].tick_params(labelsize=6)
 
 color_counts = {"red": 0, "black": 0, "green": 0}
 sec_counts = {s: 0 for s in SECTORS}; sec_counts["zero"] = 0
@@ -188,50 +186,83 @@ for v in values:
     sec_counts[sector_of(v)] += 1
     col_counts[column_of(v)] += 1
 
-axes[2].bar(list(color_counts.keys()), list(color_counts.values()),
+# График 1 и 2 в одной строке
+g1, g2 = st.columns(2)
+
+with g1:
+    st.markdown("**Частота чисел 0–36**")
+    fig1, ax1 = plt.subplots(figsize=(7, 3))
+    ax1.bar(range(37), observed, color="steelblue")
+    ax1.axhline(expected_count, color="r", ls="--", linewidth=0.8, label="ожидание")
+    ax1.axhline(ci_low, color="orange", ls=":", linewidth=0.8, label="95% ДИ")
+    ax1.axhline(ci_high, color="orange", ls=":", linewidth=0.8)
+    ax1.tick_params(labelsize=6)
+    ax1.legend(fontsize=6)
+    plt.tight_layout(pad=0.4)
+    st.pyplot(fig1, use_container_width=True)
+
+with g2:
+    st.markdown("**Последовательность выпадений**")
+    fig2, ax2 = plt.subplots(figsize=(7, 3))
+    ax2.plot(range(1, len(values)+1), values, marker="o", ms=2, linewidth=0.8, color="darkorange")
+    ax2.tick_params(labelsize=6)
+    plt.tight_layout(pad=0.4)
+    st.pyplot(fig2, use_container_width=True)
+
+# График 3 и 4 в одной строке
+g3, g4 = st.columns(2)
+
+with g3:
+    st.markdown("**Цвета**")
+    fig3, ax3 = plt.subplots(figsize=(7, 3))
+    ax3.bar(list(color_counts.keys()), list(color_counts.values()),
             color=["#d62728", "#222222", "#2ca02c"])
-axes[2].set_title("Цвета", fontsize=9)
-axes[2].tick_params(labelsize=6)
-plt.tight_layout(pad=0.4)
-st.pyplot(fig, use_container_width=False)
+    ax3.tick_params(labelsize=6)
+    plt.tight_layout(pad=0.4)
+    st.pyplot(fig3, use_container_width=True)
 
-# ---------- График сходимости p-value (компактный) ----------
-st.subheader("Сходимость p-value с ростом выборки")
-ns, ps = pvalue_convergence(values, step=5)
-col_left, col_mid, col_right = st.columns([2, 1, 2])
-with col_mid:
-    fig2, ax2 = plt.subplots(figsize=(3.5, 2))
-    ax2.plot(ns, ps, marker="o", color="purple", markersize=2, linewidth=0.8)
-    ax2.axhline(0.05, color="r", ls="--", linewidth=0.8, label="0.05")
-    ax2.set_xlabel("n", fontsize=6)
-    ax2.set_ylabel("p", fontsize=6)
-    ax2.tick_params(labelsize=5)
-    ax2.legend(fontsize=5, loc="best")
-    plt.tight_layout(pad=0.2)
-    st.pyplot(fig2, use_container_width=False)
+with g4:
+    st.markdown("**Сходимость p-value**")
+    ns, ps = pvalue_convergence(values, step=5)
+    fig4, ax4 = plt.subplots(figsize=(7, 3))
+    ax4.plot(ns, ps, marker="o", color="purple", markersize=2, linewidth=0.8)
+    ax4.axhline(0.05, color="r", ls="--", linewidth=0.8, label="0.05")
+    ax4.set_xlabel("n", fontsize=6)
+    ax4.set_ylabel("p", fontsize=6)
+    ax4.tick_params(labelsize=6)
+    ax4.legend(fontsize=6)
+    plt.tight_layout(pad=0.4)
+    st.pyplot(fig4, use_container_width=True)
 
-# ---------- Секторы и колонки ----------
-st.subheader("Распределение по секторам")
-sec_df = pd.DataFrame([
-    {"Сектор": k, "Раз": v, "Доля": round(v/len(values), 3),
-     "Ожидание": round(12/37 if k != "zero" else 1/37, 3)}
-    for k, v in sec_counts.items()
-])
-sec_df["Отклонение"] = round(sec_df["Доля"] - sec_df["Ожидание"], 3)
-st.dataframe(sec_df, use_container_width=False, height=200)
+st.markdown("---")
 
-st.subheader("Распределение по колонкам")
-col_df = pd.DataFrame([
-    {"Колонка": k, "Раз": v, "Доля": round(v/len(values), 3),
-     "Ожидание": round(12/37 if k != "zero" else 1/37, 3)}
-    for k, v in col_counts.items()
-])
-st.dataframe(col_df, use_container_width=False, height=200)
+# ---------- Таблицы: 2 колонки ----------
+t1, t2 = st.columns(2)
 
-# ---------- Z-score по числам ----------
-st.subheader("Z-score и p-value для каждого числа")
-num_df = per_number_stats(values)
-st.dataframe(num_df, use_container_width=False, height=300)
+with t1:
+    st.markdown("**Распределение по секторам**")
+    sec_df = pd.DataFrame([
+        {"Сектор": k, "Раз": v, "Доля": round(v/len(values), 3),
+         "Ожидание": round(12/37 if k != "zero" else 1/37, 3)}
+        for k, v in sec_counts.items()
+    ])
+    sec_df["Отклонение"] = round(sec_df["Доля"] - sec_df["Ожидание"], 3)
+    st.dataframe(sec_df, use_container_width=True, height=200)
+
+    st.markdown("**Распределение по колонкам**")
+    col_df = pd.DataFrame([
+        {"Колонка": k, "Раз": v, "Доля": round(v/len(values), 3),
+         "Ожидание": round(12/37 if k != "zero" else 1/37, 3)}
+        for k, v in col_counts.items()
+    ])
+    st.dataframe(col_df, use_container_width=True, height=200)
+
+with t2:
+    st.markdown("**Z-score и p-value по числам**")
+    num_df = per_number_stats(values)
+    st.dataframe(num_df, use_container_width=True, height=440)
+
+st.markdown("---")
 
 # ---------- Бэктест ----------
 st.subheader("Бэктест стратегий")
@@ -265,43 +296,45 @@ def highlight_roi(val):
     return ""
 
 st.dataframe(bt.style.map(highlight_roi, subset=["ROI %"]),
-             use_container_width=False, height=350)
+             use_container_width=True, height=380)
 
-st.markdown("""
-**Ожидаемые винрейты при честном RNG:**
-- чёт/нечёт, красное/чёрное: ≈ 48.6%
-- сектор (1:2), колонка (1:2): ≈ 32.4%
-- одно число (35:1): ≈ 2.7%
-""")
+st.caption("Ожидаемые винрейты при честном RNG: 48.6% (чёт/цвет), 32.4% (сектор/колонка), 2.7% (число).")
 
-# ---------- Монте-Карло ----------
-st.subheader("Симуляция Монте-Карло")
-if st.button("Симулировать 10 000 спинов"):
-    with st.spinner("Симуляция..."):
-        mc = monte_carlo(10000)
-    mc_df = pd.DataFrame([
-        {"Стратегия": STRATEGY_NAMES_RU.get(k, k),
-         "Финал": v["final"], "Винрейт %": round(100*v["wins"]/v["n"], 1) if v["n"] else 0}
-        for k, v in mc.items()
-    ])
-    mc_df["Винрейт %"] = mc_df["Винрейт %"].apply(
-        lambda x: int(x) if float(x).is_integer() else x
-    )
-    st.dataframe(mc_df, use_container_width=False, height=350)
-    st.caption("На длинной дистанции все стратегии проигрывают — математическое ожидание отрицательное.")
+st.markdown("---")
 
-# ---------- Сравнение двух выборок ----------
-st.subheader("Сравнение первой и второй половины")
-if len(values) >= 6:
-    stat, p = mann_whitney(values)
-    if stat is not None:
-        st.write(f"Тест Манна–Уитни: U = {stat:.1f}, p-value = {p:.4f}")
-        if p < 0.05:
-            st.warning("Различие статистически значимо (p < 0.05)")
-        else:
-            st.info("Различие не значимо — половины неотличимы")
-else:
-    st.info("Нужно минимум 6 значений для сравнения.")
+# ---------- Монте-Карло и Манн–Уитни: 2 колонки ----------
+mc_col, mw_col = st.columns(2)
+
+with mc_col:
+    st.markdown("**Симуляция Монте-Карло**")
+    if st.button("Симулировать 10 000 спинов"):
+        with st.spinner("Симуляция..."):
+            mc = monte_carlo(10000)
+        mc_df = pd.DataFrame([
+            {"Стратегия": STRATEGY_NAMES_RU.get(k, k),
+             "Финал": v["final"], "Винрейт %": round(100*v["wins"]/v["n"], 1) if v["n"] else 0}
+            for k, v in mc.items()
+        ])
+        mc_df["Винрейт %"] = mc_df["Винрейт %"].apply(
+            lambda x: int(x) if float(x).is_integer() else x
+        )
+        st.dataframe(mc_df, use_container_width=True, height=350)
+        st.caption("На длинной дистанции все стратегии проигрывают.")
+
+with mw_col:
+    st.markdown("**Сравнение половин (Манн–Уитни)**")
+    if len(values) >= 6:
+        stat, p = mann_whitney(values)
+        if stat is not None:
+            st.write(f"U = {stat:.1f}, p = {p:.4f}")
+            if p < 0.05:
+                st.warning("Различие статистически значимо (p < 0.05)")
+            else:
+                st.info("Различие не значимо — половины неотличимы")
+    else:
+        st.info("Нужно минимум 6 значений.")
+
+st.markdown("---")
 
 # ---------- Вывод ----------
 st.subheader("Интерпретация")
