@@ -25,7 +25,6 @@ div[data-testid="stDataFrame"] { font-size: 12px !important; }
 .block-container { padding-top: 1.2rem; padding-bottom: 1.2rem; }
 hr { margin: 0.8rem 0 !important; }
 h3 { margin-top: 0.6rem !important; margin-bottom: 0.3rem !important; }
-/* Убираем лишние отступы у картинок */
 div[data-testid="stImage"] { margin: 0 !important; }
 .element-container { margin-bottom: 0.3rem !important; }
 </style>
@@ -135,20 +134,6 @@ if len(df) == 0:
 
 values = df["value"].tolist()
 
-# ---------- Последние 10 чисел ----------
-st.subheader("Последние 10 чисел")
-last10 = values[-10:]
-cols = st.columns(10)
-for i, v in enumerate(last10):
-    c = color_of(v)
-    bg = {"red": "#d62728", "black": "#222222", "green": "#2ca02c"}[c]
-    cols[i].markdown(
-        f"<div style='background:{bg};color:white;font-size:20px;"
-        f"text-align:center;border-radius:50%;width:40px;height:40px;"
-        f"line-height:40px;margin:auto;'>{v}</div>",
-        unsafe_allow_html=True,
-    )
-
 # ---------- Метрики ----------
 observed, chi2, p_uni = uniformity_test(values)
 z, p_runs = runs_test(values)
@@ -226,6 +211,22 @@ with g4:
     ax4.legend(fontsize=5)
     plt.tight_layout(pad=0.3)
     st.pyplot(fig4, use_container_width=True)
+
+st.markdown("---")
+
+# ---------- Последние 10 чисел (под графиками, слева направо от старых к новым) ----------
+st.subheader("Последние 10 чисел")
+last10 = values[-10:]
+cols = st.columns(10)
+for i, v in enumerate(last10):
+    c = color_of(v)
+    bg = {"red": "#d62728", "black": "#222222", "green": "#2ca02c"}[c]
+    cols[i].markdown(
+        f"<div style='background:{bg};color:white;font-size:20px;"
+        f"text-align:center;border-radius:50%;width:40px;height:40px;"
+        f"line-height:40px;margin:auto;'>{v}</div>",
+        unsafe_allow_html=True,
+    )
 
 st.markdown("---")
 
