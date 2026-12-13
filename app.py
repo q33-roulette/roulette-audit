@@ -181,19 +181,20 @@ axes[2].set_title("Цвета")
 plt.tight_layout()
 st.pyplot(fig)
 
-# ---------- График сходимости p-value (уменьшен) ----------
+# ---------- График сходимости p-value (ограничен по ширине) ----------
 st.subheader("Сходимость p-value с ростом выборки")
 ns, ps = pvalue_convergence(values, step=5)
-fig2, ax2 = plt.subplots(figsize=(6, 2))
-ax2.plot(ns, ps, marker="o", color="purple", markersize=3, linewidth=1)
-ax2.axhline(0.05, color="r", ls="--", label="порог 0.05")
-ax2.set_xlabel("n", fontsize=8)
-ax2.set_ylabel("p-value", fontsize=8)
-ax2.set_title("Сходимость p-value", fontsize=9)
-ax2.tick_params(labelsize=7)
-ax2.legend(fontsize=7)
-plt.tight_layout()
-st.pyplot(fig2)
+col_left, col_mid, col_right = st.columns([1, 1, 1])
+with col_mid:
+    fig2, ax2 = plt.subplots(figsize=(4, 2.2))
+    ax2.plot(ns, ps, marker="o", color="purple", markersize=2, linewidth=0.8)
+    ax2.axhline(0.05, color="r", ls="--", linewidth=0.8, label="порог 0.05")
+    ax2.set_xlabel("n", fontsize=7)
+    ax2.set_ylabel("p-value", fontsize=7)
+    ax2.tick_params(labelsize=6)
+    ax2.legend(fontsize=6, loc="best")
+    plt.tight_layout(pad=0.3)
+    st.pyplot(fig2, use_container_width=False)
 
 # ---------- Секторы и колонки ----------
 st.subheader("Распределение по секторам")
