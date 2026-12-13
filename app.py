@@ -151,7 +151,6 @@ col3.metric("Автокорр. лаг-1", f"{ac[0]:.2f}" if not np.isnan(ac[0]) 
 # ---------- Графики ----------
 fig, axes = plt.subplots(1, 3, figsize=(18, 4))
 
-# Гистограмма с доверительными интервалами
 n = len(values)
 p0 = 1 / 37
 expected_count = n * p0
@@ -182,16 +181,18 @@ axes[2].set_title("Цвета")
 plt.tight_layout()
 st.pyplot(fig)
 
-# ---------- График сходимости p-value ----------
+# ---------- График сходимости p-value (уменьшен) ----------
 st.subheader("Сходимость p-value с ростом выборки")
 ns, ps = pvalue_convergence(values, step=5)
-fig2, ax2 = plt.subplots(figsize=(10, 3))
-ax2.plot(ns, ps, marker="o", color="purple")
+fig2, ax2 = plt.subplots(figsize=(6, 2))
+ax2.plot(ns, ps, marker="o", color="purple", markersize=3, linewidth=1)
 ax2.axhline(0.05, color="r", ls="--", label="порог 0.05")
-ax2.set_xlabel("n (число спинов)")
-ax2.set_ylabel("p-value хи-квадрат")
-ax2.set_title("p-value нестабилен на малой выборке")
-ax2.legend()
+ax2.set_xlabel("n", fontsize=8)
+ax2.set_ylabel("p-value", fontsize=8)
+ax2.set_title("Сходимость p-value", fontsize=9)
+ax2.tick_params(labelsize=7)
+ax2.legend(fontsize=7)
+plt.tight_layout()
 st.pyplot(fig2)
 
 # ---------- Секторы и колонки ----------
