@@ -29,7 +29,6 @@ div[data-testid="stDataFrame"] { font-size: 12px !important; }
 hr { margin: 0.8rem 0 !important; }
 h3 { margin-top: 0.5rem !important; margin-bottom: 0.3rem !important; }
 
-/* Картинка не растягивается */
 div[data-testid="stImage"] { text-align: center !important; margin: 0 !important; }
 div[data-testid="stImage"] img { max-width: 100% !important; }
 </style>
@@ -156,7 +155,7 @@ m4.metric("Автокорреляция", f"{ac[0]:.2f}" if not np.isnan(ac[0]) 
 
 st.markdown("---")
 
-# ---------- Графики: натуральный размер, по центру ----------
+# ---------- Графики ----------
 n = len(values)
 p0 = 1 / 37
 expected_count = n * p0
@@ -172,11 +171,9 @@ for v in values:
     sec_counts[sector_of(v)] += 1
     col_counts[column_of(v)] += 1
 
-# Центрируем сетку через внешние колонки [1, 2, 1]
 outer_l, outer_c, outer_r = st.columns([1, 2, 1])
 
 with outer_c:
-    # Ряд 1
     g1, g2 = st.columns(2, gap="small")
     with g1:
         st.markdown("**Частота чисел 0–36**")
@@ -201,7 +198,6 @@ with outer_c:
         plt.tight_layout(pad=0.2)
         st.pyplot(fig2, use_container_width=False)
 
-    # Ряд 2
     g3, g4 = st.columns(2, gap="small")
     with g3:
         st.markdown("**Цвета**")
@@ -275,12 +271,12 @@ with t2:
 
 st.markdown("---")
 
-# ---------- Бэктест ----------
+# ---------- Бэктест (Финал в %) ----------
 st.subheader("Бэктест стратегий")
 res = backtest(values)
 bt = pd.DataFrame([
     {"Стратегия": STRATEGY_NAMES_RU.get(k, k),
-     "Финал": v["final"],
+     "Банк %": round(v["final"] / 1000 * 100, 1),
      "Выигрышей": v["wins"],
      "Ставок": v["n"],
      "Винрейт %": round(100 * v["wins"] / v["n"], 1) if v["n"] else 0,
@@ -289,21 +285,22 @@ bt = pd.DataFrame([
     for k, v in res.items()
 ])
 
-def highlight_roi(val):
+def highlight_bank(val):
     try:
         v = float(val)
-        if v > 5:
+        if v >= 100:
             return "background-color: #d4edda"
-        if v < -5:
+        if v < 50:
             return "background-color: #f8d7da"
     except Exception:
         pass
     return ""
 
-st.dataframe(bt.style.map(highlight_roi, subset=["ROI %"]),
+st.dataframe(bt.style.map(highlight_bank, subset=["Банк %"]),
              use_container_width=True, height=360)
 
-st.caption("Ожидаемые винрейты при честном ГСЧ: 48.6% (чёт/цвет), 32.4% (сектор/колонка), 2.7% (число).")
+st.caption("«Банк %» — остаток от стартового банка (1000): 100% = без изменений, 0% = слит. "
+           "Ожидаемые винрейты: 48.6% (чёт/цвет), 32.4% (сектор/колонка), 2.7% (число).")
 
 st.markdown("---")
 
@@ -317,7 +314,7 @@ with mc_col:
             mc = monte_carlo(10000)
         mc_df = pd.DataFrame([
             {"Стратегия": STRATEGY_NAMES_RU.get(k, k),
-             "Финал": v["final"],
+             "Банк %": round(v["final"] / 1000 * 100, 1),
              "Винрейт %": round(100 * v["wins"] / v["n"], 1) if v["n"] else 0}
             for k, v in mc.items()
         ])
