@@ -14,6 +14,17 @@ st.set_page_config(page_title="Roulette RNG Audit", layout="wide")
 st.title("🎰 Аудит RNG рулетки (0–36)")
 st.caption("Исследовательский инструмент: равномерность, случайность, бэктест стратегий")
 
+# ---------- CSS для компактных метрик и таблиц ----------
+st.markdown("""
+<style>
+div[data-testid="stMetricValue"] { font-size: 18px !important; }
+div[data-testid="stMetricLabel"] { font-size: 12px !important; }
+div[data-testid="stMetricDelta"] { font-size: 11px !important; }
+div[data-testid="stMetric"] { padding: 4px 8px !important; }
+div[data-testid="stDataFrame"] { font-size: 12px !important; }
+</style>
+""", unsafe_allow_html=True)
+
 DATA_FILE = "data.csv"
 BACKUP_FILE = "data_backup.csv"
 LOG_FILE = "actions.log"
@@ -118,35 +129,35 @@ if len(df) == 0:
 
 values = df["value"].tolist()
 
-# ---------- Последние 5 чисел крупно ----------
-st.subheader("Последние 5 чисел")
-last5 = values[-5:]
-cols = st.columns(5)
-for i, v in enumerate(last5):
+# ---------- Последние 10 чисел крупно ----------
+st.subheader("Последние 10 чисел")
+last10 = values[-10:]
+cols = st.columns(10)
+for i, v in enumerate(last10):
     c = color_of(v)
     bg = {"red": "#d62728", "black": "#222222", "green": "#2ca02c"}[c]
     cols[i].markdown(
-        f"<div style='background:{bg};color:white;font-size:36px;"
-        f"text-align:center;border-radius:50%;width:70px;height:70px;"
-        f"line-height:70px;margin:auto;'>{v}</div>",
+        f"<div style='background:{bg};color:white;font-size:24px;"
+        f"text-align:center;border-radius:50%;width:50px;height:50px;"
+        f"line-height:50px;margin:auto;'>{v}</div>",
         unsafe_allow_html=True,
     )
 
 st.write(f"**Всего значений: {len(values)}**")
-st.dataframe(df.tail(20), use_container_width=True)
+st.dataframe(df.tail(20), use_container_width=True, height=250)
 
-# ---------- Метрики ----------
-col1, col2, col3 = st.columns(3)
+# ---------- Метрики (компактные) ----------
 observed, chi2, p_uni = uniformity_test(values)
 z, p_runs = runs_test(values)
 ac = autocorrelation(values)
 
-col1.metric("Хи-квадрат p-value", f"{p_uni:.4f}",
-            "равномерно" if p_uni > 0.05 else "смещение?")
-col2.metric("Runs test p-value",
-            f"{p_runs:.4f}" if p_runs is not None else "—",
-            "случайно" if p_runs is not None and p_runs > 0.05 else "зависимость?")
-col3.metric("Автокорр. лаг-1", f"{ac[0]:.2f}" if not np.isnan(ac[0]) else "—")
+m1, m2, m3, _ = st.columns([1, 1, 1, 2])
+m1.metric("Хи-квадрат p", f"{p_uni:.3f}",
+          "ок" if p_uni > 0.05 else "смещ.")
+m2.metric("Runs test p",
+          f"{p_runs:.3f}" if p_runs is not None else "—",
+          "ок" if p_runs is not None and p_runs > 0.05 else "завис.")
+m3.metric("Автокорр. 1", f"{ac[0]:.2f}" if not np.isnan(ac[0]) else "—")
 
 # ---------- Графики ----------
 fig, axes = plt.subplots(1, 3, figsize=(18, 4))
@@ -181,43 +192,43 @@ axes[2].set_title("Цвета")
 plt.tight_layout()
 st.pyplot(fig)
 
-# ---------- График сходимости p-value (ограничен по ширине) ----------
+# ---------- График сходимости p-value (компактный) ----------
 st.subheader("Сходимость p-value с ростом выборки")
 ns, ps = pvalue_convergence(values, step=5)
-col_left, col_mid, col_right = st.columns([1, 1, 1])
+col_left, col_mid, col_right = st.columns([2, 1, 2])
 with col_mid:
-    fig2, ax2 = plt.subplots(figsize=(4, 2.2))
+    fig2, ax2 = plt.subplots(figsize=(3.5, 2))
     ax2.plot(ns, ps, marker="o", color="purple", markersize=2, linewidth=0.8)
-    ax2.axhline(0.05, color="r", ls="--", linewidth=0.8, label="порог 0.05")
-    ax2.set_xlabel("n", fontsize=7)
-    ax2.set_ylabel("p-value", fontsize=7)
-    ax2.tick_params(labelsize=6)
-    ax2.legend(fontsize=6, loc="best")
-    plt.tight_layout(pad=0.3)
+    ax2.axhline(0.05, color="r", ls="--", linewidth=0.8, label="0.05")
+    ax2.set_xlabel("n", fontsize=6)
+    ax2.set_ylabel("p", fontsize=6)
+    ax2.tick_params(labelsize=5)
+    ax2.legend(fontsize=5, loc="best")
+    plt.tight_layout(pad=0.2)
     st.pyplot(fig2, use_container_width=False)
 
 # ---------- Секторы и колонки ----------
 st.subheader("Распределение по секторам")
 sec_df = pd.DataFrame([
-    {"Сектор": k, "Раз": v, "Доля": v/len(values),
-     "Ожидание": (12/37 if k != "zero" else 1/37)}
+    {"Сектор": k, "Раз": v, "Доля": round(v/len(values), 3),
+     "Ожидание": round(12/37 if k != "zero" else 1/37, 3)}
     for k, v in sec_counts.items()
 ])
-sec_df["Отклонение"] = sec_df["Доля"] - sec_df["Ожидание"]
-st.dataframe(sec_df, use_container_width=True)
+sec_df["Отклонение"] = round(sec_df["Доля"] - sec_df["Ожидание"], 3)
+st.dataframe(sec_df, use_container_width=False, height=200)
 
 st.subheader("Распределение по колонкам")
 col_df = pd.DataFrame([
-    {"Колонка": k, "Раз": v, "Доля": v/len(values),
-     "Ожидание": (12/37 if k != "zero" else 1/37)}
+    {"Колонка": k, "Раз": v, "Доля": round(v/len(values), 3),
+     "Ожидание": round(12/37 if k != "zero" else 1/37, 3)}
     for k, v in col_counts.items()
 ])
-st.dataframe(col_df, use_container_width=True)
+st.dataframe(col_df, use_container_width=False, height=200)
 
 # ---------- Z-score по числам ----------
 st.subheader("Z-score и p-value для каждого числа")
 num_df = per_number_stats(values)
-st.dataframe(num_df, use_container_width=True)
+st.dataframe(num_df, use_container_width=False, height=300)
 
 # ---------- Бэктест ----------
 st.subheader("Бэктест стратегий")
@@ -233,6 +244,13 @@ bt = pd.DataFrame([
     for k, v in res.items()
 ])
 
+# Убираем .0 у целых процентов
+bt["Винрейт %"] = bt["Винрейт %"].apply(lambda x: int(x) if float(x).is_integer() else x)
+bt["ROI %"] = bt["ROI %"].apply(lambda x: int(x) if float(x).is_integer() else x)
+bt["Ожидание %"] = bt["Ожидание %"].apply(
+    lambda x: int(x) if isinstance(x, (int, float)) and float(x).is_integer() else x
+)
+
 def highlight_roi(val):
     try:
         v = float(val)
@@ -244,7 +262,8 @@ def highlight_roi(val):
         pass
     return ""
 
-st.dataframe(bt.style.map(highlight_roi, subset=["ROI %"]), use_container_width=True)
+st.dataframe(bt.style.map(highlight_roi, subset=["ROI %"]),
+             use_container_width=False, height=350)
 
 st.markdown("""
 **Ожидаемые винрейты при честном RNG:**
@@ -263,7 +282,10 @@ if st.button("Симулировать 10 000 спинов"):
          "Финал": v["final"], "Винрейт %": round(100*v["wins"]/v["n"], 1) if v["n"] else 0}
         for k, v in mc.items()
     ])
-    st.dataframe(mc_df, use_container_width=True)
+    mc_df["Винрейт %"] = mc_df["Винрейт %"].apply(
+        lambda x: int(x) if float(x).is_integer() else x
+    )
+    st.dataframe(mc_df, use_container_width=False, height=350)
     st.caption("На длинной дистанции все стратегии проигрывают — математическое ожидание отрицательное.")
 
 # ---------- Сравнение двух выборок ----------
