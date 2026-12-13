@@ -22,11 +22,11 @@ div[data-testid="stMetricLabel"] { font-size: 12px !important; }
 div[data-testid="stMetricDelta"] { font-size: 11px !important; }
 div[data-testid="stMetric"] { padding: 4px 8px !important; }
 div[data-testid="stDataFrame"] { font-size: 12px !important; }
-.block-container { padding-top: 1.2rem; padding-bottom: 1.2rem; }
-hr { margin: 0.8rem 0 !important; }
-h3 { margin-top: 0.6rem !important; margin-bottom: 0.3rem !important; }
+.block-container { padding-top: 1rem; padding-bottom: 1rem; }
+hr { margin: 0.6rem 0 !important; }
+h3 { margin-top: 0.4rem !important; margin-bottom: 0.2rem !important; }
 div[data-testid="stImage"] { margin: 0 !important; }
-.element-container { margin-bottom: 0.3rem !important; }
+.element-container { margin-bottom: 0.2rem !important; }
 </style>
 """, unsafe_allow_html=True)
 
@@ -42,7 +42,7 @@ def backup_data():
     if os.path.exists(DATA_FILE):
         shutil.copy(DATA_FILE, BACKUP_FILE)
 
-# ---------- Боковая панель: ввод ----------
+# ---------- Боковая панель ----------
 st.sidebar.header("Добавить число")
 new_val = st.sidebar.number_input("Число (0–36)", min_value=0, max_value=36, step=1, value=0)
 if st.sidebar.button("Добавить"):
@@ -89,7 +89,6 @@ if st.sidebar.button("Добавить все"):
     except Exception as e:
         st.sidebar.error(f"Ошибка: {e}")
 
-# ---------- Боковая панель: импорт / экспорт CSV ----------
 st.sidebar.markdown("---")
 st.sidebar.subheader("📥 Загрузить CSV")
 uploaded = st.sidebar.file_uploader("Файл с колонками «время, число»", type=["csv"])
@@ -110,7 +109,6 @@ if uploaded is not None:
     except Exception as e:
         st.sidebar.error(f"Ошибка загрузки: {e}")
 
-# ---------- Загрузка данных ----------
 try:
     df = pd.read_csv(DATA_FILE, names=["timestamp", "value"])
     df["value"] = df["value"].astype(int)
@@ -150,7 +148,7 @@ m4.metric("Автокорреляция", f"{ac[0]:.2f}" if not np.isnan(ac[0]) 
 
 st.markdown("---")
 
-# ---------- Графики ----------
+# ---------- Графики (уменьшены) ----------
 n = len(values)
 p0 = 1 / 37
 expected_count = n * p0
@@ -170,52 +168,52 @@ g1, g2 = st.columns(2)
 
 with g1:
     st.markdown("**Частота чисел 0–36**")
-    fig1, ax1 = plt.subplots(figsize=(6, 2.2))
+    fig1, ax1 = plt.subplots(figsize=(5, 1.9))
     ax1.bar(range(37), observed, color="steelblue")
-    ax1.axhline(expected_count, color="r", ls="--", linewidth=0.7, label="ожидание")
-    ax1.axhline(ci_low, color="orange", ls=":", linewidth=0.7, label="95% ДИ")
-    ax1.axhline(ci_high, color="orange", ls=":", linewidth=0.7)
+    ax1.axhline(expected_count, color="r", ls="--", linewidth=0.6, label="ожидание")
+    ax1.axhline(ci_low, color="orange", ls=":", linewidth=0.6, label="95% ДИ")
+    ax1.axhline(ci_high, color="orange", ls=":", linewidth=0.6)
     ax1.tick_params(labelsize=5)
     ax1.legend(fontsize=5, loc="upper right")
-    plt.tight_layout(pad=0.3)
+    plt.tight_layout(pad=0.2)
     st.pyplot(fig1, use_container_width=True)
 
 with g2:
     st.markdown("**Последовательность выпадений**")
-    fig2, ax2 = plt.subplots(figsize=(6, 2.2))
-    ax2.plot(range(1, len(values)+1), values, marker="o", ms=1.5, linewidth=0.7, color="darkorange")
+    fig2, ax2 = plt.subplots(figsize=(5, 1.9))
+    ax2.plot(range(1, len(values)+1), values, marker="o", ms=1.2, linewidth=0.6, color="darkorange")
     ax2.tick_params(labelsize=5)
-    plt.tight_layout(pad=0.3)
+    plt.tight_layout(pad=0.2)
     st.pyplot(fig2, use_container_width=True)
 
 g3, g4 = st.columns(2)
 
 with g3:
     st.markdown("**Цвета**")
-    fig3, ax3 = plt.subplots(figsize=(6, 2.2))
+    fig3, ax3 = plt.subplots(figsize=(5, 1.9))
     ax3.bar(["красное", "чёрное", "зеро"],
             [color_counts["red"], color_counts["black"], color_counts["green"]],
             color=["#d62728", "#222222", "#2ca02c"])
     ax3.tick_params(labelsize=5)
-    plt.tight_layout(pad=0.3)
+    plt.tight_layout(pad=0.2)
     st.pyplot(fig3, use_container_width=True)
 
 with g4:
     st.markdown("**Сходимость p-value**")
     ns, ps = pvalue_convergence(values, step=5)
-    fig4, ax4 = plt.subplots(figsize=(6, 2.2))
-    ax4.plot(ns, ps, marker="o", color="purple", markersize=1.5, linewidth=0.7)
-    ax4.axhline(0.05, color="r", ls="--", linewidth=0.7, label="порог 0.05")
+    fig4, ax4 = plt.subplots(figsize=(5, 1.9))
+    ax4.plot(ns, ps, marker="o", color="purple", markersize=1.2, linewidth=0.6)
+    ax4.axhline(0.05, color="r", ls="--", linewidth=0.6, label="порог 0.05")
     ax4.set_xlabel("n", fontsize=5)
     ax4.set_ylabel("p", fontsize=5)
     ax4.tick_params(labelsize=5)
     ax4.legend(fontsize=5)
-    plt.tight_layout(pad=0.3)
+    plt.tight_layout(pad=0.2)
     st.pyplot(fig4, use_container_width=True)
 
 st.markdown("---")
 
-# ---------- Последние 10 чисел (от новых к старым) ----------
+# ---------- Последние 10 чисел ----------
 st.subheader("Последние 10 чисел")
 last10 = values[-10:][::-1]
 cols = st.columns(10)
