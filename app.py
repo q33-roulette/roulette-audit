@@ -10,8 +10,8 @@ from analysis import (uniformity_test, runs_test, autocorrelation, backtest,
                       STRATEGY_NAMES_RU, EXPECTED_WINRATE, per_number_stats,
                       pvalue_convergence, monte_carlo, mann_whitney)
 
-st.set_page_config(page_title="Roulette RNG Audit", layout="wide")
-st.title("🎰 Аудит RNG рулетки (0–36)")
+st.set_page_config(page_title="Аудит ГСЧ рулетки", layout="wide")
+st.title("🎰 Аудит ГСЧ рулетки (0–36)")
 st.caption("Исследовательский инструмент: равномерность, случайность, бэктест стратегий")
 
 # ---------- CSS ----------
@@ -42,14 +42,14 @@ def backup_data():
     if os.path.exists(DATA_FILE):
         shutil.copy(DATA_FILE, BACKUP_FILE)
 
-# ---------- Ввод ----------
+# ---------- Боковая панель: ввод ----------
 st.sidebar.header("Добавить число")
 new_val = st.sidebar.number_input("Число (0–36)", min_value=0, max_value=36, step=1, value=0)
 if st.sidebar.button("Добавить"):
     with open(DATA_FILE, "a") as f:
         f.write(f"{pd.Timestamp.now().isoformat()},{new_val}\n")
     backup_data()
-    log_action(f"add {new_val}")
+    log_action(f"добавлено {new_val}")
     st.sidebar.success(f"Добавлено: {new_val}")
 
 if st.sidebar.button("↩️ Удалить последнее"):
@@ -60,7 +60,7 @@ if st.sidebar.button("↩️ Удалить последнее"):
             if lines:
                 with open(DATA_FILE, "w") as f:
                     f.writelines(lines[:-1])
-                log_action("delete last")
+                log_action("удалено последнее")
                 st.sidebar.success("Последнее число удалено")
             else:
                 st.sidebar.warning("Файл пуст")
@@ -71,33 +71,33 @@ if st.sidebar.button("↩️ Удалить последнее"):
 
 st.sidebar.markdown("---")
 st.sidebar.subheader("Массовый ввод (до 36 чисел)")
-bulk = st.sidebar.text_area("Числа через запятую/пробел", "17, 0, 32, 15, 8")
+bulk = st.sidebar.text_area("Числа через запятую или пробел", "17, 0, 32, 15, 8")
 if st.sidebar.button("Добавить все"):
     try:
         nums = [int(x) for x in bulk.replace(",", " ").split() if x.strip()]
         if len(nums) > 36:
             st.sidebar.error(f"Слишком много чисел: {len(nums)}. Максимум 36.")
         elif not all(0 <= n <= 36 for n in nums):
-            st.sidebar.error("Все числа должны быть 0–36")
+            st.sidebar.error("Все числа должны быть в диапазоне 0–36")
         else:
             with open(DATA_FILE, "a") as f:
                 for n in nums:
                     f.write(f"{pd.Timestamp.now().isoformat()},{n}\n")
             backup_data()
-            log_action(f"bulk {nums}")
+            log_action(f"массовый ввод {nums}")
             st.sidebar.success(f"Добавлено {len(nums)} чисел")
     except Exception as e:
         st.sidebar.error(f"Ошибка: {e}")
 
-# ---------- Импорт / экспорт CSV ----------
+# ---------- Боковая панель: импорт / экспорт CSV ----------
 st.sidebar.markdown("---")
 st.sidebar.subheader("📥 Загрузить CSV")
-uploaded = st.sidebar.file_uploader("Файл с колонками timestamp,value", type=["csv"])
+uploaded = st.sidebar.file_uploader("Файл с колонками «время, число»", type=["csv"])
 if uploaded is not None:
     try:
         up_df = pd.read_csv(uploaded, names=["timestamp", "value"])
         up_df["value"] = up_df["value"].astype(int)
-        assert up_df["value"].between(0, 36).all(), "Значения должны быть 0–36"
+        assert up_df["value"].between(0, 36).all(), "Значения должны быть в диапазоне 0–36"
         if len(up_df) > 36:
             st.sidebar.error(f"В файле {len(up_df)} строк. Максимум 36.")
         else:
@@ -105,7 +105,7 @@ if uploaded is not None:
                 for _, row in up_df.iterrows():
                     f.write(f"{row['timestamp']},{int(row['value'])}\n")
             backup_data()
-            log_action(f"upload {len(up_df)} rows")
+            log_action(f"загружено {len(up_df)} строк")
             st.sidebar.success(f"Загружено {len(up_df)} строк")
     except Exception as e:
         st.sidebar.error(f"Ошибка загрузки: {e}")
@@ -140,17 +140,17 @@ z, p_runs = runs_test(values)
 ac = autocorrelation(values)
 
 m1, m2, m3, m4 = st.columns(4)
-m1.metric("Всего", len(values))
+m1.metric("Всего значений", len(values))
 m2.metric("Хи-квадрат p", f"{p_uni:.3f}",
-          "ок" if p_uni > 0.05 else "смещ.")
-m3.metric("Runs test p",
+          "равномерно" if p_uni > 0.05 else "смещение?")
+m3.metric("Тест серий p",
           f"{p_runs:.3f}" if p_runs is not None else "—",
-          "ок" if p_runs is not None and p_runs > 0.05 else "завис.")
-m4.metric("Автокорр. 1", f"{ac[0]:.2f}" if not np.isnan(ac[0]) else "—")
+          "случайно" if p_runs is not None and p_runs > 0.05 else "зависимость?")
+m4.metric("Автокорреляция", f"{ac[0]:.2f}" if not np.isnan(ac[0]) else "—")
 
 st.markdown("---")
 
-# ---------- Графики (компактные) ----------
+# ---------- Графики ----------
 n = len(values)
 p0 = 1 / 37
 expected_count = n * p0
@@ -193,7 +193,8 @@ g3, g4 = st.columns(2)
 with g3:
     st.markdown("**Цвета**")
     fig3, ax3 = plt.subplots(figsize=(6, 2.2))
-    ax3.bar(list(color_counts.keys()), list(color_counts.values()),
+    ax3.bar(["красное", "чёрное", "зеро"],
+            [color_counts["red"], color_counts["black"], color_counts["green"]],
             color=["#d62728", "#222222", "#2ca02c"])
     ax3.tick_params(labelsize=5)
     plt.tight_layout(pad=0.3)
@@ -204,7 +205,7 @@ with g4:
     ns, ps = pvalue_convergence(values, step=5)
     fig4, ax4 = plt.subplots(figsize=(6, 2.2))
     ax4.plot(ns, ps, marker="o", color="purple", markersize=1.5, linewidth=0.7)
-    ax4.axhline(0.05, color="r", ls="--", linewidth=0.7, label="0.05")
+    ax4.axhline(0.05, color="r", ls="--", linewidth=0.7, label="порог 0.05")
     ax4.set_xlabel("n", fontsize=5)
     ax4.set_ylabel("p", fontsize=5)
     ax4.tick_params(labelsize=5)
@@ -214,9 +215,9 @@ with g4:
 
 st.markdown("---")
 
-# ---------- Последние 10 чисел (под графиками, слева направо от старых к новым) ----------
+# ---------- Последние 10 чисел (от новых к старым) ----------
 st.subheader("Последние 10 чисел")
-last10 = values[-10:]
+last10 = values[-10:][::-1]
 cols = st.columns(10)
 for i, v in enumerate(last10):
     c = color_of(v)
@@ -252,8 +253,12 @@ with t1:
     st.dataframe(col_df, use_container_width=True, height=180)
 
 with t2:
-    st.markdown("**Z-score и p-value по числам**")
+    st.markdown("**Z-оценка и p-value по числам**")
     num_df = per_number_stats(values)
+    num_df = num_df.rename(columns={
+        "Число": "Число", "Раз": "Раз", "Ожидание": "Ожидание",
+        "Z-score": "Z-оценка", "p-value": "p-value", "Значимо": "Значимо"
+    })
     st.dataframe(num_df, use_container_width=True, height=390)
 
 st.markdown("---")
@@ -286,7 +291,7 @@ def highlight_roi(val):
 st.dataframe(bt.style.map(highlight_roi, subset=["ROI %"]),
              use_container_width=True, height=360)
 
-st.caption("Ожидаемые винрейты при честном RNG: 48.6% (чёт/цвет), 32.4% (сектор/колонка), 2.7% (число).")
+st.caption("Ожидаемые винрейты при честном ГСЧ: 48.6% (чёт/цвет), 32.4% (сектор/колонка), 2.7% (число).")
 
 st.markdown("---")
 
@@ -308,7 +313,7 @@ with mc_col:
         st.caption("На длинной дистанции все стратегии проигрывают.")
 
 with mw_col:
-    st.markdown("**Сравнение половин (Манн–Уитни)**")
+    st.markdown("**Сравнение половин (тест Манна–Уитни)**")
     if len(values) >= 6:
         stat, p = mann_whitney(values)
         if stat is not None:
@@ -318,7 +323,7 @@ with mw_col:
             else:
                 st.info("Различие не значимо — половины неотличимы")
     else:
-        st.info("Нужно минимум 6 значений.")
+        st.info("Нужно минимум 6 значений для сравнения.")
 
 st.markdown("---")
 
@@ -328,9 +333,9 @@ n = len(values)
 ci = 1.96 * np.sqrt(0.5 * 0.5 / n) * 100
 p_runs_str = f"{p_runs:.4f}" if p_runs is not None else "—"
 st.markdown(f"""
-- **n = {n}**, ширина 95% ДИ для доли ≈ **±{ci:.1f}%**
+- **n = {n}**, ширина 95% доверительного интервала для доли ≈ **±{ci:.1f}%**
 - p-value равномерности = **{p_uni:.4f}**
-- Runs test p = **{p_runs_str}**
+- p-value теста серий = **{p_runs_str}**
 - **Вывод:** на выборке {n} предсказание следующего числа статистически невозможно;
   методику воспроизвести может любой, прогноз — нет.
 """)
@@ -339,5 +344,5 @@ st.sidebar.markdown("---")
 confirm = st.sidebar.checkbox("Подтвердить очистку")
 if st.sidebar.button("🗑 Очистить данные", disabled=not confirm):
     open(DATA_FILE, "w").close()
-    log_action("clear all")
+    log_action("очистка всех данных")
     st.sidebar.warning("Данные очищены. Обновите страницу.")
