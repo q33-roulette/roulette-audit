@@ -159,8 +159,8 @@ m2.metric("Runs test p",
           "ок" if p_runs is not None and p_runs > 0.05 else "завис.")
 m3.metric("Автокорр. 1", f"{ac[0]:.2f}" if not np.isnan(ac[0]) else "—")
 
-# ---------- Графики ----------
-fig, axes = plt.subplots(1, 3, figsize=(18, 4))
+# ---------- Графики (уменьшены) ----------
+fig, axes = plt.subplots(1, 3, figsize=(15, 3))
 
 n = len(values)
 p0 = 1 / 37
@@ -169,14 +169,16 @@ sd = np.sqrt(n * p0 * (1 - p0))
 ci_low = expected_count - 1.96 * sd
 ci_high = expected_count + 1.96 * sd
 axes[0].bar(range(37), observed, color="steelblue")
-axes[0].axhline(expected_count, color="r", ls="--", label="ожидание")
-axes[0].axhline(ci_low, color="orange", ls=":", label="95% ДИ")
-axes[0].axhline(ci_high, color="orange", ls=":")
-axes[0].set_title("Частота чисел 0–36 с 95% ДИ")
-axes[0].legend(fontsize=8)
+axes[0].axhline(expected_count, color="r", ls="--", linewidth=0.8, label="ожидание")
+axes[0].axhline(ci_low, color="orange", ls=":", linewidth=0.8, label="95% ДИ")
+axes[0].axhline(ci_high, color="orange", ls=":", linewidth=0.8)
+axes[0].set_title("Частота 0–36", fontsize=9)
+axes[0].tick_params(labelsize=6)
+axes[0].legend(fontsize=6)
 
-axes[1].plot(range(1, len(values)+1), values, marker="o", ms=3, color="darkorange")
-axes[1].set_title("Последовательность")
+axes[1].plot(range(1, len(values)+1), values, marker="o", ms=2, linewidth=0.8, color="darkorange")
+axes[1].set_title("Последовательность", fontsize=9)
+axes[1].tick_params(labelsize=6)
 
 color_counts = {"red": 0, "black": 0, "green": 0}
 sec_counts = {s: 0 for s in SECTORS}; sec_counts["zero"] = 0
@@ -188,9 +190,10 @@ for v in values:
 
 axes[2].bar(list(color_counts.keys()), list(color_counts.values()),
             color=["#d62728", "#222222", "#2ca02c"])
-axes[2].set_title("Цвета")
-plt.tight_layout()
-st.pyplot(fig)
+axes[2].set_title("Цвета", fontsize=9)
+axes[2].tick_params(labelsize=6)
+plt.tight_layout(pad=0.4)
+st.pyplot(fig, use_container_width=False)
 
 # ---------- График сходимости p-value (компактный) ----------
 st.subheader("Сходимость p-value с ростом выборки")
@@ -244,7 +247,6 @@ bt = pd.DataFrame([
     for k, v in res.items()
 ])
 
-# Убираем .0 у целых процентов
 bt["Винрейт %"] = bt["Винрейт %"].apply(lambda x: int(x) if float(x).is_integer() else x)
 bt["ROI %"] = bt["ROI %"].apply(lambda x: int(x) if float(x).is_integer() else x)
 bt["Ожидание %"] = bt["Ожидание %"].apply(
