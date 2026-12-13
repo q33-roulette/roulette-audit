@@ -2,15 +2,29 @@ import streamlit as st
 import pandas as pd
 import numpy as np
 import matplotlib.pyplot as plt
+import os
+import shutil
+from datetime import datetime
 from analysis import (uniformity_test, runs_test, autocorrelation, backtest,
-                      color_of, sector_of, SECTORS, STRATEGY_NAMES_RU,
-                      EXPECTED_WINRATE)
+                      color_of, sector_of, column_of, SECTORS, COLUMNS,
+                      STRATEGY_NAMES_RU, EXPECTED_WINRATE, per_number_stats,
+                      pvalue_convergence, monte_carlo, mann_whitney)
 
 st.set_page_config(page_title="Roulette RNG Audit", layout="wide")
 st.title("🎰 Аудит RNG рулетки (0–36)")
 st.caption("Исследовательский инструмент: равномерность, случайность, бэктест стратегий")
 
 DATA_FILE = "data.csv"
+BACKUP_FILE = "data_backup.csv"
+LOG_FILE = "actions.log"
+
+def log_action(msg):
+    with open(LOG_FILE, "a", encoding="utf-8") as f:
+        f.write(f"{datetime.now().isoformat()} | {msg}\n")
+
+def backup_data():
+    if os.path.exists(DATA_FILE):
+        shutil.copy(DATA_FILE, BACKUP_FILE)
 
 # ---------- Ввод ----------
 st.sidebar.header("Добавить число")
@@ -18,7 +32,26 @@ new_val = st.sidebar.number_input("Число (0–36)", min_value=0, max_value=
 if st.sidebar.button("Добавить"):
     with open(DATA_FILE, "a") as f:
         f.write(f"{pd.Timestamp.now().isoformat()},{new_val}\n")
+    backup_data()
+    log_action(f"add {new_val}")
     st.sidebar.success(f"Добавлено: {new_val}")
+
+if st.sidebar.button("↩️ Удалить последнее"):
+    try:
+        if os.path.exists(DATA_FILE):
+            with open(DATA_FILE, "r") as f:
+                lines = f.readlines()
+            if lines:
+                with open(DATA_FILE, "w") as f:
+                    f.writelines(lines[:-1])
+                log_action("delete last")
+                st.sidebar.success("Последнее число удалено")
+            else:
+                st.sidebar.warning("Файл пуст")
+        else:
+            st.sidebar.warning("Нет данных")
+    except Exception as e:
+        st.sidebar.error(f"Ошибка: {e}")
 
 st.sidebar.markdown("---")
 st.sidebar.subheader("Массовый ввод (до 36 чисел)")
@@ -34,6 +67,8 @@ if st.sidebar.button("Добавить все"):
             with open(DATA_FILE, "a") as f:
                 for n in nums:
                     f.write(f"{pd.Timestamp.now().isoformat()},{n}\n")
+            backup_data()
+            log_action(f"bulk {nums}")
             st.sidebar.success(f"Добавлено {len(nums)} чисел")
     except Exception as e:
         st.sidebar.error(f"Ошибка: {e}")
@@ -53,6 +88,8 @@ if uploaded is not None:
             with open(DATA_FILE, "a") as f:
                 for _, row in up_df.iterrows():
                     f.write(f"{row['timestamp']},{int(row['value'])}\n")
+            backup_data()
+            log_action(f"upload {len(up_df)} rows")
             st.sidebar.success(f"Загружено {len(up_df)} строк")
     except Exception as e:
         st.sidebar.error(f"Ошибка загрузки: {e}")
@@ -80,6 +117,21 @@ if len(df) == 0:
     st.stop()
 
 values = df["value"].tolist()
+
+# ---------- Последние 5 чисел крупно ----------
+st.subheader("Последние 5 чисел")
+last5 = values[-5:]
+cols = st.columns(5)
+for i, v in enumerate(last5):
+    c = color_of(v)
+    bg = {"red": "#d62728", "black": "#222222", "green": "#2ca02c"}[c]
+    cols[i].markdown(
+        f"<div style='background:{bg};color:white;font-size:36px;"
+        f"text-align:center;border-radius:50%;width:70px;height:70px;"
+        f"line-height:70px;margin:auto;'>{v}</div>",
+        unsafe_allow_html=True,
+    )
+
 st.write(f"**Всего значений: {len(values)}**")
 st.dataframe(df.tail(20), use_container_width=True)
 
@@ -98,18 +150,31 @@ col3.metric("Автокорр. лаг-1", f"{ac[0]:.2f}" if not np.isnan(ac[0]) 
 
 # ---------- Графики ----------
 fig, axes = plt.subplots(1, 3, figsize=(18, 4))
+
+# Гистограмма с доверительными интервалами
+n = len(values)
+p0 = 1 / 37
+expected_count = n * p0
+sd = np.sqrt(n * p0 * (1 - p0))
+ci_low = expected_count - 1.96 * sd
+ci_high = expected_count + 1.96 * sd
 axes[0].bar(range(37), observed, color="steelblue")
-axes[0].axhline(len(values)/37, color="r", ls="--", label="ожидание")
-axes[0].set_title("Частота чисел 0–36"); axes[0].legend()
+axes[0].axhline(expected_count, color="r", ls="--", label="ожидание")
+axes[0].axhline(ci_low, color="orange", ls=":", label="95% ДИ")
+axes[0].axhline(ci_high, color="orange", ls=":")
+axes[0].set_title("Частота чисел 0–36 с 95% ДИ")
+axes[0].legend(fontsize=8)
 
 axes[1].plot(range(1, len(values)+1), values, marker="o", ms=3, color="darkorange")
 axes[1].set_title("Последовательность")
 
 color_counts = {"red": 0, "black": 0, "green": 0}
 sec_counts = {s: 0 for s in SECTORS}; sec_counts["zero"] = 0
+col_counts = {c: 0 for c in COLUMNS}; col_counts["zero"] = 0
 for v in values:
     color_counts[color_of(v)] += 1
     sec_counts[sector_of(v)] += 1
+    col_counts[column_of(v)] += 1
 
 axes[2].bar(list(color_counts.keys()), list(color_counts.values()),
             color=["#d62728", "#222222", "#2ca02c"])
@@ -117,7 +182,19 @@ axes[2].set_title("Цвета")
 plt.tight_layout()
 st.pyplot(fig)
 
-# ---------- Секторы ----------
+# ---------- График сходимости p-value ----------
+st.subheader("Сходимость p-value с ростом выборки")
+ns, ps = pvalue_convergence(values, step=5)
+fig2, ax2 = plt.subplots(figsize=(10, 3))
+ax2.plot(ns, ps, marker="o", color="purple")
+ax2.axhline(0.05, color="r", ls="--", label="порог 0.05")
+ax2.set_xlabel("n (число спинов)")
+ax2.set_ylabel("p-value хи-квадрат")
+ax2.set_title("p-value нестабилен на малой выборке")
+ax2.legend()
+st.pyplot(fig2)
+
+# ---------- Секторы и колонки ----------
 st.subheader("Распределение по секторам")
 sec_df = pd.DataFrame([
     {"Сектор": k, "Раз": v, "Доля": v/len(values),
@@ -126,6 +203,19 @@ sec_df = pd.DataFrame([
 ])
 sec_df["Отклонение"] = sec_df["Доля"] - sec_df["Ожидание"]
 st.dataframe(sec_df, use_container_width=True)
+
+st.subheader("Распределение по колонкам")
+col_df = pd.DataFrame([
+    {"Колонка": k, "Раз": v, "Доля": v/len(values),
+     "Ожидание": (12/37 if k != "zero" else 1/37)}
+    for k, v in col_counts.items()
+])
+st.dataframe(col_df, use_container_width=True)
+
+# ---------- Z-score по числам ----------
+st.subheader("Z-score и p-value для каждого числа")
+num_df = per_number_stats(values)
+st.dataframe(num_df, use_container_width=True)
 
 # ---------- Бэктест ----------
 st.subheader("Бэктест стратегий")
@@ -140,14 +230,52 @@ bt = pd.DataFrame([
      "ROI %": round((v["final"] - 1000) / 1000 * 100, 1)}
     for k, v in res.items()
 ])
-st.dataframe(bt, use_container_width=True)
+
+def highlight_roi(val):
+    try:
+        v = float(val)
+        if v > 5:
+            return "background-color: #d4edda"
+        if v < -5:
+            return "background-color: #f8d7da"
+    except Exception:
+        pass
+    return ""
+
+st.dataframe(bt.style.map(highlight_roi, subset=["ROI %"]), use_container_width=True)
 
 st.markdown("""
 **Ожидаемые винрейты при честном RNG:**
 - чёт/нечёт, красное/чёрное: ≈ 48.6%
-- сектор (1:2): ≈ 32.4%
+- сектор (1:2), колонка (1:2): ≈ 32.4%
 - одно число (35:1): ≈ 2.7%
 """)
+
+# ---------- Монте-Карло ----------
+st.subheader("Симуляция Монте-Карло")
+if st.button("Симулировать 10 000 спинов"):
+    with st.spinner("Симуляция..."):
+        mc = monte_carlo(10000)
+    mc_df = pd.DataFrame([
+        {"Стратегия": STRATEGY_NAMES_RU.get(k, k),
+         "Финал": v["final"], "Винрейт %": round(100*v["wins"]/v["n"], 1) if v["n"] else 0}
+        for k, v in mc.items()
+    ])
+    st.dataframe(mc_df, use_container_width=True)
+    st.caption("На длинной дистанции все стратегии проигрывают — математическое ожидание отрицательное.")
+
+# ---------- Сравнение двух выборок ----------
+st.subheader("Сравнение первой и второй половины")
+if len(values) >= 6:
+    stat, p = mann_whitney(values)
+    if stat is not None:
+        st.write(f"Тест Манна–Уитни: U = {stat:.1f}, p-value = {p:.4f}")
+        if p < 0.05:
+            st.warning("Различие статистически значимо (p < 0.05)")
+        else:
+            st.info("Различие не значимо — половины неотличимы")
+else:
+    st.info("Нужно минимум 6 значений для сравнения.")
 
 # ---------- Вывод ----------
 st.subheader("Интерпретация")
@@ -163,6 +291,8 @@ st.markdown(f"""
 """)
 
 st.sidebar.markdown("---")
-if st.sidebar.button("🗑 Очистить данные"):
+confirm = st.sidebar.checkbox("Подтвердить очистку")
+if st.sidebar.button("🗑 Очистить данные", disabled=not confirm):
     open(DATA_FILE, "w").close()
+    log_action("clear all")
     st.sidebar.warning("Данные очищены. Обновите страницу.")
