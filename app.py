@@ -15,25 +15,21 @@ st.set_page_config(page_title="Аудит ГСЧ рулетки", layout="wide")
 # ---------- CSS ----------
 st.markdown("""
 <style>
-/* Центрируем заголовок */
 h1 { text-align: center !important; margin-bottom: 0.2rem !important; }
 .stCaption { text-align: center !important; margin-bottom: 1rem !important; }
 
-/* Метрики */
 div[data-testid="stMetricValue"] { font-size: 18px !important; }
 div[data-testid="stMetricLabel"] { font-size: 12px !important; }
 div[data-testid="stMetricDelta"] { font-size: 11px !important; }
 div[data-testid="stMetric"] { padding: 4px 8px !important; }
 
-/* Таблицы */
 div[data-testid="stDataFrame"] { font-size: 12px !important; }
 
-/* Отступы */
 .block-container { padding-top: 1rem; padding-bottom: 1rem; }
 hr { margin: 0.8rem 0 !important; }
 h3 { margin-top: 0.5rem !important; margin-bottom: 0.3rem !important; }
 
-/* Картинки — не растягиваем, центрируем */
+/* Картинка не растягивается */
 div[data-testid="stImage"] { text-align: center !important; margin: 0 !important; }
 div[data-testid="stImage"] img { max-width: 100% !important; }
 </style>
@@ -160,7 +156,7 @@ m4.metric("Автокорреляция", f"{ac[0]:.2f}" if not np.isnan(ac[0]) 
 
 st.markdown("---")
 
-# ---------- Графики: чистая сетка 2×2 ----------
+# ---------- Графики: натуральный размер, по центру ----------
 n = len(values)
 p0 = 1 / 37
 expected_count = n * p0
@@ -176,59 +172,59 @@ for v in values:
     sec_counts[sector_of(v)] += 1
     col_counts[column_of(v)] += 1
 
-# Ряд 1
-g1, g2 = st.columns(2, gap="medium")
+# Центрируем сетку через внешние колонки [1, 2, 1]
+outer_l, outer_c, outer_r = st.columns([1, 2, 1])
 
-with g1:
-    st.markdown("**Частота чисел 0–36**")
-    fig1, ax1 = plt.subplots(figsize=(4.5, 2.2))
-    ax1.bar(range(37), observed, color="steelblue")
-    ax1.axhline(expected_count, color="r", ls="--", linewidth=0.6, label="ожидание")
-    ax1.axhline(ci_low, color="orange", ls=":", linewidth=0.6, label="95% ДИ")
-    ax1.axhline(ci_high, color="orange", ls=":", linewidth=0.6)
-    ax1.set_xlabel("число", fontsize=6)
-    ax1.set_ylabel("раз", fontsize=6)
-    ax1.tick_params(labelsize=5)
-    ax1.legend(fontsize=5, loc="upper right")
-    plt.tight_layout(pad=0.3)
-    st.pyplot(fig1, use_container_width=True)
+with outer_c:
+    # Ряд 1
+    g1, g2 = st.columns(2, gap="small")
+    with g1:
+        st.markdown("**Частота чисел 0–36**")
+        fig1, ax1 = plt.subplots(figsize=(3.2, 1.6), dpi=100)
+        ax1.bar(range(37), observed, color="steelblue")
+        ax1.axhline(expected_count, color="r", ls="--", linewidth=0.5)
+        ax1.axhline(ci_low, color="orange", ls=":", linewidth=0.5)
+        ax1.axhline(ci_high, color="orange", ls=":", linewidth=0.5)
+        ax1.set_xlabel("число", fontsize=5)
+        ax1.set_ylabel("раз", fontsize=5)
+        ax1.tick_params(labelsize=4)
+        plt.tight_layout(pad=0.2)
+        st.pyplot(fig1, use_container_width=False)
 
-with g2:
-    st.markdown("**Последовательность выпадений**")
-    fig2, ax2 = plt.subplots(figsize=(4.5, 2.2))
-    ax2.plot(range(1, len(values)+1), values, marker="o", ms=1.2, linewidth=0.6, color="darkorange")
-    ax2.set_xlabel("номер спина", fontsize=6)
-    ax2.set_ylabel("число", fontsize=6)
-    ax2.tick_params(labelsize=5)
-    plt.tight_layout(pad=0.3)
-    st.pyplot(fig2, use_container_width=True)
+    with g2:
+        st.markdown("**Последовательность**")
+        fig2, ax2 = plt.subplots(figsize=(3.2, 1.6), dpi=100)
+        ax2.plot(range(1, len(values)+1), values, marker="o", ms=1, linewidth=0.5, color="darkorange")
+        ax2.set_xlabel("номер спина", fontsize=5)
+        ax2.set_ylabel("число", fontsize=5)
+        ax2.tick_params(labelsize=4)
+        plt.tight_layout(pad=0.2)
+        st.pyplot(fig2, use_container_width=False)
 
-# Ряд 2
-g3, g4 = st.columns(2, gap="medium")
+    # Ряд 2
+    g3, g4 = st.columns(2, gap="small")
+    with g3:
+        st.markdown("**Цвета**")
+        fig3, ax3 = plt.subplots(figsize=(3.2, 1.6), dpi=100)
+        ax3.bar(["красное", "чёрное", "зеро"],
+                [color_counts["red"], color_counts["black"], color_counts["green"]],
+                color=["#d62728", "#222222", "#2ca02c"])
+        ax3.set_ylabel("раз", fontsize=5)
+        ax3.tick_params(labelsize=4)
+        plt.tight_layout(pad=0.2)
+        st.pyplot(fig3, use_container_width=False)
 
-with g3:
-    st.markdown("**Цвета**")
-    fig3, ax3 = plt.subplots(figsize=(4.5, 2.2))
-    ax3.bar(["красное", "чёрное", "зеро"],
-            [color_counts["red"], color_counts["black"], color_counts["green"]],
-            color=["#d62728", "#222222", "#2ca02c"])
-    ax3.set_ylabel("раз", fontsize=6)
-    ax3.tick_params(labelsize=5)
-    plt.tight_layout(pad=0.3)
-    st.pyplot(fig3, use_container_width=True)
-
-with g4:
-    st.markdown("**Сходимость p-value**")
-    ns, ps = pvalue_convergence(values, step=5)
-    fig4, ax4 = plt.subplots(figsize=(4.5, 2.2))
-    ax4.plot(ns, ps, marker="o", color="purple", markersize=1.2, linewidth=0.6)
-    ax4.axhline(0.05, color="r", ls="--", linewidth=0.6, label="порог 0.05")
-    ax4.set_xlabel("n", fontsize=6)
-    ax4.set_ylabel("p", fontsize=6)
-    ax4.tick_params(labelsize=5)
-    ax4.legend(fontsize=5, loc="best")
-    plt.tight_layout(pad=0.3)
-    st.pyplot(fig4, use_container_width=True)
+    with g4:
+        st.markdown("**Сходимость p-value**")
+        ns, ps = pvalue_convergence(values, step=5)
+        fig4, ax4 = plt.subplots(figsize=(3.2, 1.6), dpi=100)
+        ax4.plot(ns, ps, marker="o", color="purple", markersize=1, linewidth=0.5)
+        ax4.axhline(0.05, color="r", ls="--", linewidth=0.5)
+        ax4.set_xlabel("n", fontsize=5)
+        ax4.set_ylabel("p", fontsize=5)
+        ax4.tick_params(labelsize=4)
+        plt.tight_layout(pad=0.2)
+        st.pyplot(fig4, use_container_width=False)
 
 st.markdown("---")
 
