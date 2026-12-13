@@ -2,6 +2,7 @@ import streamlit as st
 import pandas as pd
 import numpy as np
 import matplotlib.pyplot as plt
+from st_supabase_connection import SupabaseConnection
 from analysis import (uniformity_test, runs_test, autocorrelation, backtest,
                       color_of, sector_of, SECTORS)
 
@@ -9,32 +10,28 @@ st.set_page_config(page_title="Roulette RNG Audit", layout="wide")
 st.title("🎰 Аудит RNG рулетки (0–36)")
 st.caption("Исследовательский инструмент: равномерность, случайность, бэктест стратегий")
 
+# ---------- Подключение к Supabase ----------
+conn = st.connection("supabase", type=SupabaseConnection)
+
+# ---------- Ввод ----------
 st.sidebar.header("Добавить число")
 new_val = st.sidebar.number_input("Число (0–36)", min_value=0, max_value=36, step=1, value=0)
 if st.sidebar.button("Добавить"):
-    with open("data.csv", "a") as f:
-        f.write(f"{pd.Timestamp.now().isoformat()},{new_val}\n")
+    conn.table("roulette_spins").insert({"value": int(new_val)}).execute()
     st.sidebar.success(f"Добавлено: {new_val}")
 
-st.sidebar.markdown("---")
-st.sidebar.subheader("Массовый ввод")
-bulk = st.sidebar.text_area("Числа через запятую/пробел", "17, 0, 32, 15, 8")
-if st.sidebar.button("Добавить все"):
-    try:
-        nums = [int(x) for x in bulk.replace(",", " ").split() if x.strip()]
-        assert all(0 <= n <= 36 for n in nums)
-        with open("data.csv", "a") as f:
-            for n in nums:
-                f.write(f"{pd.Timestamp.now().isoformat()},{n}\n")
-        st.sidebar.success(f"Добавлено {len(nums)} чисел")
-    except Exception as e:
-        st.sidebar.error(f"Ошибка: {e}")
-
+# ---------- Загрузка ----------
 try:
-    df = pd.read_csv("data.csv", names=["timestamp", "value"])
-    df["value"] = df["value"].astype(int)
-except FileNotFoundError:
-    df = pd.DataFrame(columns=["timestamp", "value"])
+    rows = conn.table("roulette_spins").select("*").order("created_at").execute()
+    df = pd.DataFrame(rows.data)
+    if len(df) > 0:
+        df = df.rename(columns={"created_at": "timestamp"})
+        df["value"] = df["value"].astype(int)
+    else:
+        df = pd.DataFrame(columns=["timestamp", "value"])
+except Exception as e:
+    st.error(f"Ошибка подключения к Supabase: {e}")
+    st.stop()
 
 if len(df) == 0:
     st.info("Нет данных. Добавьте числа через панель слева.")
@@ -44,6 +41,7 @@ values = df["value"].tolist()
 st.write(f"**Всего значений: {len(values)}**")
 st.dataframe(df.tail(20), use_container_width=True)
 
+# ---------- Метрики ----------
 col1, col2, col3 = st.columns(3)
 observed, chi2, p_uni = uniformity_test(values)
 z, p_runs = runs_test(values)
@@ -51,10 +49,12 @@ ac = autocorrelation(values)
 
 col1.metric("Хи-квадрат p-value", f"{p_uni:.4f}",
             "равномерно" if p_uni > 0.05 else "смещение?")
-col2.metric("Runs test p-value", f"{p_runs:.4f}" if p_runs else "—",
-            "случайно" if p_runs and p_runs > 0.05 else "зависимость?")
+col2.metric("Runs test p-value",
+            f"{p_runs:.4f}" if p_runs is not None else "—",
+            "случайно" if p_runs is not None and p_runs > 0.05 else "зависимость?")
 col3.metric("Автокорр. лаг-1", f"{ac[0]:.2f}" if not np.isnan(ac[0]) else "—")
 
+# ---------- Графики ----------
 fig, axes = plt.subplots(1, 3, figsize=(18, 4))
 axes[0].bar(range(37), observed, color="steelblue")
 axes[0].axhline(len(values)/37, color="r", ls="--", label="ожидание")
@@ -75,6 +75,7 @@ axes[2].set_title("Цвета")
 plt.tight_layout()
 st.pyplot(fig)
 
+# ---------- Секторы ----------
 st.subheader("Распределение по секторам")
 sec_df = pd.DataFrame([
     {"Сектор": k, "Раз": v, "Доля": v/len(values),
@@ -84,6 +85,7 @@ sec_df = pd.DataFrame([
 sec_df["Отклонение"] = sec_df["Доля"] - sec_df["Ожидание"]
 st.dataframe(sec_df, use_container_width=True)
 
+# ---------- Бэктест ----------
 st.subheader("Бэктест стратегий")
 res = backtest(values)
 bt = pd.DataFrame([
@@ -100,18 +102,23 @@ st.markdown("""
 - одно число (35:1): ≈ 2.7%
 """)
 
+# ---------- Вывод ----------
 st.subheader("Интерпретация")
 n = len(values)
 ci = 1.96 * np.sqrt(0.5 * 0.5 / n) * 100
+p_runs_str = f"{p_runs:.4f}" if p_runs is not None else "—"
 st.markdown(f"""
 - **n = {n}**, ширина 95% ДИ для доли ≈ **±{ci:.1f}%**
 - p-value равномерности = **{p_uni:.4f}**
-- Runs test p = **{p_runs:.4f}** if p_runs else "—"
+- Runs test p = **{p_runs_str}**
 - **Вывод:** на выборке {n} предсказание следующего числа статистически невозможно;
   методику воспроизвести может любой, прогноз — нет.
 """)
 
 st.sidebar.markdown("---")
 if st.sidebar.button("🗑 Очистить данные"):
-    open("data.csv", "w").close()
-    st.sidebar.warning("Данные очищены. Обновите страницу.")
+    try:
+        conn.table("roulette_spins").delete().gte("id", 0).execute()
+        st.sidebar.warning("Данные очищены. Обновите страницу.")
+    except Exception as e:
+        st.sidebar.error(f"Ошибка очистки: {e}")
