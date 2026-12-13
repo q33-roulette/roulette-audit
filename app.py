@@ -2,7 +2,7 @@ import streamlit as st
 import pandas as pd
 import numpy as np
 import matplotlib.pyplot as plt
-from st_supabase_connection import SupabaseConnection
+import os
 from analysis import (uniformity_test, runs_test, autocorrelation, backtest,
                       color_of, sector_of, SECTORS)
 
@@ -10,31 +10,53 @@ st.set_page_config(page_title="Roulette RNG Audit", layout="wide")
 st.title("🎰 Аудит RNG рулетки (0–36)")
 st.caption("Исследовательский инструмент: равномерность, случайность, бэктест стратегий")
 
-# ---------- Подключение к Supabase ----------
-conn = st.connection("supabase", type=SupabaseConnection)
+DATA_FILE = "data.csv"
 
 # ---------- Ввод ----------
 st.sidebar.header("Добавить число")
 new_val = st.sidebar.number_input("Число (0–36)", min_value=0, max_value=36, step=1, value=0)
 if st.sidebar.button("Добавить"):
-    conn.table("roulette_spins").insert({"value": int(new_val)}).execute()
+    with open(DATA_FILE, "a") as f:
+        f.write(f"{pd.Timestamp.now().isoformat()},{new_val}\n")
     st.sidebar.success(f"Добавлено: {new_val}")
 
-# ---------- Загрузка ----------
+# ---------- Импорт / экспорт CSV ----------
+st.sidebar.markdown("---")
+st.sidebar.subheader("📥 Загрузить CSV")
+uploaded = st.sidebar.file_uploader("Файл с колонками timestamp,value", type=["csv"])
+if uploaded is not None:
+    try:
+        up_df = pd.read_csv(uploaded, names=["timestamp", "value"])
+        up_df["value"] = up_df["value"].astype(int)
+        assert up_df["value"].between(0, 36).all(), "Значения должны быть 0–36"
+        with open(DATA_FILE, "a") as f:
+            for _, row in up_df.iterrows():
+                f.write(f"{row['timestamp']},{int(row['value'])}\n")
+        st.sidebar.success(f"Загружено {len(up_df)} строк")
+    except Exception as e:
+        st.sidebar.error(f"Ошибка загрузки: {e}")
+
+# ---------- Загрузка текущих данных ----------
 try:
-    rows = conn.table("roulette_spins").select("*").order("created_at").execute()
-    df = pd.DataFrame(rows.data)
-    if len(df) > 0:
-        df = df.rename(columns={"created_at": "timestamp"})
-        df["value"] = df["value"].astype(int)
-    else:
-        df = pd.DataFrame(columns=["timestamp", "value"])
-except Exception as e:
-    st.error(f"Ошибка подключения к Supabase: {e}")
-    st.stop()
+    df = pd.read_csv(DATA_FILE, names=["timestamp", "value"])
+    df["value"] = df["value"].astype(int)
+except (FileNotFoundError, pd.errors.EmptyDataError):
+    df = pd.DataFrame(columns=["timestamp", "value"])
+
+# ---------- Экспорт CSV ----------
+if len(df) > 0:
+    st.sidebar.markdown("---")
+    st.sidebar.subheader("📤 Скачать CSV")
+    csv_bytes = df.to_csv(index=False, header=False).encode("utf-8")
+    st.sidebar.download_button(
+        "Скачать data.csv",
+        data=csv_bytes,
+        file_name="data.csv",
+        mime="text/csv",
+    )
 
 if len(df) == 0:
-    st.info("Нет данных. Добавьте числа через панель слева.")
+    st.info("Нет данных. Добавьте числа через панель слева или загрузите CSV.")
     st.stop()
 
 values = df["value"].tolist()
@@ -117,8 +139,5 @@ st.markdown(f"""
 
 st.sidebar.markdown("---")
 if st.sidebar.button("🗑 Очистить данные"):
-    try:
-        conn.table("roulette_spins").delete().gte("id", 0).execute()
-        st.sidebar.warning("Данные очищены. Обновите страницу.")
-    except Exception as e:
-        st.sidebar.error(f"Ошибка очистки: {e}")
+    open(DATA_FILE, "w").close()
+    st.sidebar.warning("Данные очищены. Обновите страницу.")
