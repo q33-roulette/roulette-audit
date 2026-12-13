@@ -271,7 +271,7 @@ with t2:
 
 st.markdown("---")
 
-# ---------- Бэктест (Финал в %) ----------
+# ---------- Бэктест (с цветной подсветкой) ----------
 st.subheader("Бэктест стратегий")
 res = backtest(values)
 bt = pd.DataFrame([
@@ -285,22 +285,28 @@ bt = pd.DataFrame([
     for k, v in res.items()
 ])
 
-def highlight_bank(val):
+def color_bank(val):
+    """Зелёный — прибыль, жёлтый — около нуля, красный — убыток."""
     try:
         v = float(val)
-        if v >= 100:
-            return "background-color: #d4edda"
-        if v < 50:
-            return "background-color: #f8d7da"
-    except Exception:
-        pass
-    return ""
+    except (TypeError, ValueError):
+        return ""
+    if v > 100:
+        return "background-color: #28a745; color: #ffffff; font-weight: bold;"
+    if v >= 90:
+        return "background-color: #ffc107; color: #212529; font-weight: bold;"
+    return "background-color: #dc3545; color: #ffffff; font-weight: bold;"
 
-st.dataframe(bt.style.map(highlight_bank, subset=["Банк %"]),
-             use_container_width=True, height=360)
+st.dataframe(
+    bt.style.map(color_bank, subset=["Банк %"]),
+    use_container_width=True, height=360
+)
 
-st.caption("«Банк %» — остаток от стартового банка (1000): 100% = без изменений, 0% = слит. "
-           "Ожидаемые винрейты: 48.6% (чёт/цвет), 32.4% (сектор/колонка), 2.7% (число).")
+st.caption(
+    "«Банк %» — остаток от стартового банка (1000): "
+    "🟩 >100% (прибыль), 🟨 90–100% (около нуля), 🟥 <90% (убыток). "
+    "Ожидаемые винрейты: 48.6% (чёт/цвет), 32.4% (сектор/колонка), 2.7% (число)."
+)
 
 st.markdown("---")
 
@@ -318,7 +324,10 @@ with mc_col:
              "Винрейт %": round(100 * v["wins"] / v["n"], 1) if v["n"] else 0}
             for k, v in mc.items()
         ])
-        st.dataframe(mc_df, use_container_width=True, height=320)
+        st.dataframe(
+            mc_df.style.map(color_bank, subset=["Банк %"]),
+            use_container_width=True, height=320
+        )
         st.caption("На длинной дистанции все стратегии проигрывают.")
 
 with mw_col:
