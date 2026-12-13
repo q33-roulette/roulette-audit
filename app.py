@@ -23,8 +23,11 @@ div[data-testid="stMetricDelta"] { font-size: 11px !important; }
 div[data-testid="stMetric"] { padding: 4px 8px !important; }
 div[data-testid="stDataFrame"] { font-size: 12px !important; }
 .block-container { padding-top: 1.2rem; padding-bottom: 1.2rem; }
-hr { margin: 1rem 0 !important; }
-h3 { margin-top: 0.8rem !important; margin-bottom: 0.4rem !important; }
+hr { margin: 0.8rem 0 !important; }
+h3 { margin-top: 0.6rem !important; margin-bottom: 0.3rem !important; }
+/* Убираем лишние отступы у картинок */
+div[data-testid="stImage"] { margin: 0 !important; }
+.element-container { margin-bottom: 0.3rem !important; }
 </style>
 """, unsafe_allow_html=True)
 
@@ -140,9 +143,9 @@ for i, v in enumerate(last10):
     c = color_of(v)
     bg = {"red": "#d62728", "black": "#222222", "green": "#2ca02c"}[c]
     cols[i].markdown(
-        f"<div style='background:{bg};color:white;font-size:22px;"
-        f"text-align:center;border-radius:50%;width:46px;height:46px;"
-        f"line-height:46px;margin:auto;'>{v}</div>",
+        f"<div style='background:{bg};color:white;font-size:20px;"
+        f"text-align:center;border-radius:50%;width:40px;height:40px;"
+        f"line-height:40px;margin:auto;'>{v}</div>",
         unsafe_allow_html=True,
     )
 
@@ -162,7 +165,7 @@ m4.metric("Автокорр. 1", f"{ac[0]:.2f}" if not np.isnan(ac[0]) else "—
 
 st.markdown("---")
 
-# ---------- Графики ----------
+# ---------- Графики (компактные) ----------
 n = len(values)
 p0 = 1 / 37
 expected_count = n * p0
@@ -182,46 +185,46 @@ g1, g2 = st.columns(2)
 
 with g1:
     st.markdown("**Частота чисел 0–36**")
-    fig1, ax1 = plt.subplots(figsize=(7, 3))
+    fig1, ax1 = plt.subplots(figsize=(6, 2.2))
     ax1.bar(range(37), observed, color="steelblue")
-    ax1.axhline(expected_count, color="r", ls="--", linewidth=0.8, label="ожидание")
-    ax1.axhline(ci_low, color="orange", ls=":", linewidth=0.8, label="95% ДИ")
-    ax1.axhline(ci_high, color="orange", ls=":", linewidth=0.8)
-    ax1.tick_params(labelsize=6)
-    ax1.legend(fontsize=6)
-    plt.tight_layout(pad=0.4)
+    ax1.axhline(expected_count, color="r", ls="--", linewidth=0.7, label="ожидание")
+    ax1.axhline(ci_low, color="orange", ls=":", linewidth=0.7, label="95% ДИ")
+    ax1.axhline(ci_high, color="orange", ls=":", linewidth=0.7)
+    ax1.tick_params(labelsize=5)
+    ax1.legend(fontsize=5, loc="upper right")
+    plt.tight_layout(pad=0.3)
     st.pyplot(fig1, use_container_width=True)
 
 with g2:
     st.markdown("**Последовательность выпадений**")
-    fig2, ax2 = plt.subplots(figsize=(7, 3))
-    ax2.plot(range(1, len(values)+1), values, marker="o", ms=2, linewidth=0.8, color="darkorange")
-    ax2.tick_params(labelsize=6)
-    plt.tight_layout(pad=0.4)
+    fig2, ax2 = plt.subplots(figsize=(6, 2.2))
+    ax2.plot(range(1, len(values)+1), values, marker="o", ms=1.5, linewidth=0.7, color="darkorange")
+    ax2.tick_params(labelsize=5)
+    plt.tight_layout(pad=0.3)
     st.pyplot(fig2, use_container_width=True)
 
 g3, g4 = st.columns(2)
 
 with g3:
     st.markdown("**Цвета**")
-    fig3, ax3 = plt.subplots(figsize=(7, 3))
+    fig3, ax3 = plt.subplots(figsize=(6, 2.2))
     ax3.bar(list(color_counts.keys()), list(color_counts.values()),
             color=["#d62728", "#222222", "#2ca02c"])
-    ax3.tick_params(labelsize=6)
-    plt.tight_layout(pad=0.4)
+    ax3.tick_params(labelsize=5)
+    plt.tight_layout(pad=0.3)
     st.pyplot(fig3, use_container_width=True)
 
 with g4:
     st.markdown("**Сходимость p-value**")
     ns, ps = pvalue_convergence(values, step=5)
-    fig4, ax4 = plt.subplots(figsize=(7, 3))
-    ax4.plot(ns, ps, marker="o", color="purple", markersize=2, linewidth=0.8)
-    ax4.axhline(0.05, color="r", ls="--", linewidth=0.8, label="0.05")
-    ax4.set_xlabel("n", fontsize=6)
-    ax4.set_ylabel("p", fontsize=6)
-    ax4.tick_params(labelsize=6)
-    ax4.legend(fontsize=6)
-    plt.tight_layout(pad=0.4)
+    fig4, ax4 = plt.subplots(figsize=(6, 2.2))
+    ax4.plot(ns, ps, marker="o", color="purple", markersize=1.5, linewidth=0.7)
+    ax4.axhline(0.05, color="r", ls="--", linewidth=0.7, label="0.05")
+    ax4.set_xlabel("n", fontsize=5)
+    ax4.set_ylabel("p", fontsize=5)
+    ax4.tick_params(labelsize=5)
+    ax4.legend(fontsize=5)
+    plt.tight_layout(pad=0.3)
     st.pyplot(fig4, use_container_width=True)
 
 st.markdown("---")
@@ -237,7 +240,7 @@ with t1:
         for k, v in sec_counts.items()
     ])
     sec_df["Отклонение"] = round(sec_df["Доля"] - sec_df["Ожидание"], 3)
-    st.dataframe(sec_df, use_container_width=True, height=200)
+    st.dataframe(sec_df, use_container_width=True, height=180)
 
     st.markdown("**Распределение по колонкам**")
     col_df = pd.DataFrame([
@@ -245,16 +248,16 @@ with t1:
          "Ожидание": round(12/37 if k != "zero" else 1/37, 3)}
         for k, v in col_counts.items()
     ])
-    st.dataframe(col_df, use_container_width=True, height=200)
+    st.dataframe(col_df, use_container_width=True, height=180)
 
 with t2:
     st.markdown("**Z-score и p-value по числам**")
     num_df = per_number_stats(values)
-    st.dataframe(num_df, use_container_width=True, height=440)
+    st.dataframe(num_df, use_container_width=True, height=390)
 
 st.markdown("---")
 
-# ---------- Бэктест (округление до 1 знака) ----------
+# ---------- Бэктест ----------
 st.subheader("Бэктест стратегий")
 res = backtest(values)
 bt = pd.DataFrame([
@@ -280,7 +283,7 @@ def highlight_roi(val):
     return ""
 
 st.dataframe(bt.style.map(highlight_roi, subset=["ROI %"]),
-             use_container_width=True, height=380)
+             use_container_width=True, height=360)
 
 st.caption("Ожидаемые винрейты при честном RNG: 48.6% (чёт/цвет), 32.4% (сектор/колонка), 2.7% (число).")
 
@@ -300,7 +303,7 @@ with mc_col:
              "Винрейт %": round(100 * v["wins"] / v["n"], 1) if v["n"] else 0}
             for k, v in mc.items()
         ])
-        st.dataframe(mc_df, use_container_width=True, height=350)
+        st.dataframe(mc_df, use_container_width=True, height=320)
         st.caption("На длинной дистанции все стратегии проигрывают.")
 
 with mw_col:
