@@ -27,6 +27,8 @@ hr { margin: 0.6rem 0 !important; }
 h3 { margin-top: 0.4rem !important; margin-bottom: 0.2rem !important; }
 div[data-testid="stImage"] { margin: 0 !important; }
 .element-container { margin-bottom: 0.2rem !important; }
+/* Ограничиваем ширину картинок */
+div[data-testid="stImage"] img { max-width: 100% !important; }
 </style>
 """, unsafe_allow_html=True)
 
@@ -148,7 +150,7 @@ m4.metric("Автокорреляция", f"{ac[0]:.2f}" if not np.isnan(ac[0]) 
 
 st.markdown("---")
 
-# ---------- Графики (уменьшены вдвое) ----------
+# ---------- Графики: фиксированная узкая ширина ----------
 n = len(values)
 p0 = 1 / 37
 expected_count = n * p0
@@ -164,52 +166,49 @@ for v in values:
     sec_counts[sector_of(v)] += 1
     col_counts[column_of(v)] += 1
 
-g1, g2 = st.columns(2)
-
-with g1:
-    st.markdown("**Частота чисел 0–36**")
-    fig1, ax1 = plt.subplots(figsize=(3.5, 1.4))
+# 2x2 сетка, каждый график в узкой колонке через вложенные columns
+row1 = st.columns([1, 2, 1, 2])
+with row1[0]:
+    st.markdown("**Частота чисел**")
+    fig1, ax1 = plt.subplots(figsize=(3, 1.6))
     ax1.bar(range(37), observed, color="steelblue")
-    ax1.axhline(expected_count, color="r", ls="--", linewidth=0.5, label="ожидание")
-    ax1.axhline(ci_low, color="orange", ls=":", linewidth=0.5, label="95% ДИ")
+    ax1.axhline(expected_count, color="r", ls="--", linewidth=0.5)
+    ax1.axhline(ci_low, color="orange", ls=":", linewidth=0.5)
     ax1.axhline(ci_high, color="orange", ls=":", linewidth=0.5)
     ax1.tick_params(labelsize=4)
-    ax1.legend(fontsize=4, loc="upper right")
-    plt.tight_layout(pad=0.15)
-    st.pyplot(fig1, use_container_width=True)
+    plt.tight_layout(pad=0.1)
+    st.pyplot(fig1, use_container_width=False)
 
-with g2:
-    st.markdown("**Последовательность выпадений**")
-    fig2, ax2 = plt.subplots(figsize=(3.5, 1.4))
+with row1[3]:
+    st.markdown("**Последовательность**")
+    fig2, ax2 = plt.subplots(figsize=(3, 1.6))
     ax2.plot(range(1, len(values)+1), values, marker="o", ms=1, linewidth=0.5, color="darkorange")
     ax2.tick_params(labelsize=4)
-    plt.tight_layout(pad=0.15)
-    st.pyplot(fig2, use_container_width=True)
+    plt.tight_layout(pad=0.1)
+    st.pyplot(fig2, use_container_width=False)
 
-g3, g4 = st.columns(2)
-
-with g3:
+row2 = st.columns([1, 2, 1, 2])
+with row2[0]:
     st.markdown("**Цвета**")
-    fig3, ax3 = plt.subplots(figsize=(3.5, 1.4))
-    ax3.bar(["красное", "чёрное", "зеро"],
+    fig3, ax3 = plt.subplots(figsize=(3, 1.6))
+    ax3.bar(["кр", "чёр", "0"],
             [color_counts["red"], color_counts["black"], color_counts["green"]],
             color=["#d62728", "#222222", "#2ca02c"])
     ax3.tick_params(labelsize=4)
-    plt.tight_layout(pad=0.15)
-    st.pyplot(fig3, use_container_width=True)
+    plt.tight_layout(pad=0.1)
+    st.pyplot(fig3, use_container_width=False)
 
-with g4:
+with row2[3]:
     st.markdown("**Сходимость p-value**")
     ns, ps = pvalue_convergence(values, step=5)
-    fig4, ax4 = plt.subplots(figsize=(3.5, 1.4))
+    fig4, ax4 = plt.subplots(figsize=(3, 1.6))
     ax4.plot(ns, ps, marker="o", color="purple", markersize=1, linewidth=0.5)
-    ax4.axhline(0.05, color="r", ls="--", linewidth=0.5, label="порог 0.05")
+    ax4.axhline(0.05, color="r", ls="--", linewidth=0.5)
     ax4.set_xlabel("n", fontsize=4)
     ax4.set_ylabel("p", fontsize=4)
     ax4.tick_params(labelsize=4)
-    ax4.legend(fontsize=4)
-    plt.tight_layout(pad=0.15)
-    st.pyplot(fig4, use_container_width=True)
+    plt.tight_layout(pad=0.1)
+    st.pyplot(fig4, use_container_width=False)
 
 st.markdown("---")
 
