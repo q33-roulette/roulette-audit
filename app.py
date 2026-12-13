@@ -2,9 +2,9 @@ import streamlit as st
 import pandas as pd
 import numpy as np
 import matplotlib.pyplot as plt
-import os
 from analysis import (uniformity_test, runs_test, autocorrelation, backtest,
-                      color_of, sector_of, SECTORS)
+                      color_of, sector_of, SECTORS, STRATEGY_NAMES_RU,
+                      EXPECTED_WINRATE)
 
 st.set_page_config(page_title="Roulette RNG Audit", layout="wide")
 st.title("🎰 Аудит RNG рулетки (0–36)")
@@ -20,6 +20,24 @@ if st.sidebar.button("Добавить"):
         f.write(f"{pd.Timestamp.now().isoformat()},{new_val}\n")
     st.sidebar.success(f"Добавлено: {new_val}")
 
+st.sidebar.markdown("---")
+st.sidebar.subheader("Массовый ввод (до 36 чисел)")
+bulk = st.sidebar.text_area("Числа через запятую/пробел", "17, 0, 32, 15, 8")
+if st.sidebar.button("Добавить все"):
+    try:
+        nums = [int(x) for x in bulk.replace(",", " ").split() if x.strip()]
+        if len(nums) > 36:
+            st.sidebar.error(f"Слишком много чисел: {len(nums)}. Максимум 36.")
+        elif not all(0 <= n <= 36 for n in nums):
+            st.sidebar.error("Все числа должны быть 0–36")
+        else:
+            with open(DATA_FILE, "a") as f:
+                for n in nums:
+                    f.write(f"{pd.Timestamp.now().isoformat()},{n}\n")
+            st.sidebar.success(f"Добавлено {len(nums)} чисел")
+    except Exception as e:
+        st.sidebar.error(f"Ошибка: {e}")
+
 # ---------- Импорт / экспорт CSV ----------
 st.sidebar.markdown("---")
 st.sidebar.subheader("📥 Загрузить CSV")
@@ -29,10 +47,13 @@ if uploaded is not None:
         up_df = pd.read_csv(uploaded, names=["timestamp", "value"])
         up_df["value"] = up_df["value"].astype(int)
         assert up_df["value"].between(0, 36).all(), "Значения должны быть 0–36"
-        with open(DATA_FILE, "a") as f:
-            for _, row in up_df.iterrows():
-                f.write(f"{row['timestamp']},{int(row['value'])}\n")
-        st.sidebar.success(f"Загружено {len(up_df)} строк")
+        if len(up_df) > 36:
+            st.sidebar.error(f"В файле {len(up_df)} строк. Максимум 36.")
+        else:
+            with open(DATA_FILE, "a") as f:
+                for _, row in up_df.iterrows():
+                    f.write(f"{row['timestamp']},{int(row['value'])}\n")
+            st.sidebar.success(f"Загружено {len(up_df)} строк")
     except Exception as e:
         st.sidebar.error(f"Ошибка загрузки: {e}")
 
@@ -43,7 +64,6 @@ try:
 except (FileNotFoundError, pd.errors.EmptyDataError):
     df = pd.DataFrame(columns=["timestamp", "value"])
 
-# ---------- Экспорт CSV ----------
 if len(df) > 0:
     st.sidebar.markdown("---")
     st.sidebar.subheader("📤 Скачать CSV")
@@ -111,8 +131,13 @@ st.dataframe(sec_df, use_container_width=True)
 st.subheader("Бэктест стратегий")
 res = backtest(values)
 bt = pd.DataFrame([
-    {"Стратегия": k, "Финал": v["final"], "Выигрышей": v["wins"],
-     "Ставок": v["n"], "Винрейт %": round(100*v["wins"]/v["n"], 1) if v["n"] else 0}
+    {"Стратегия": STRATEGY_NAMES_RU.get(k, k),
+     "Финал": v["final"],
+     "Выигрышей": v["wins"],
+     "Ставок": v["n"],
+     "Винрейт %": round(100*v["wins"]/v["n"], 1) if v["n"] else 0,
+     "Ожидание %": EXPECTED_WINRATE.get(k, "—"),
+     "ROI %": round((v["final"] - 1000) / 1000 * 100, 1)}
     for k, v in res.items()
 ])
 st.dataframe(bt, use_container_width=True)

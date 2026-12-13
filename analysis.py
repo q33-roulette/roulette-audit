@@ -10,6 +10,28 @@ SECTORS = {
     "25-36": set(range(25, 37)),
 }
 
+STRATEGY_NAMES_RU = {
+    "anti_last_even_odd": "Против последнего (чёт/нечёт)",
+    "rarest_last_k": "Самое редкое число за 10",
+    "martingale_even": "Мартингейл на чёт",
+    "sector_last": "Сектор последнего числа",
+    "sector_frequent_k": "Частый сектор за 10",
+    "sector_rare_k": "Редкий сектор за 10",
+    "color_anti_last": "Против последнего цвета",
+    "color_frequent_k": "Частый цвет за 10",
+}
+
+EXPECTED_WINRATE = {
+    "anti_last_even_odd": 48.6,
+    "rarest_last_k": 2.7,
+    "martingale_even": 48.6,
+    "sector_last": 32.4,
+    "sector_frequent_k": 32.4,
+    "sector_rare_k": 32.4,
+    "color_anti_last": 48.6,
+    "color_frequent_k": 48.6,
+}
+
 def color_of(n):
     if n == 0:
         return "green"
@@ -57,6 +79,7 @@ def autocorrelation(values, max_lag=5):
 
 def backtest(values, initial=1000, bet=10):
     results = {}
+
     bal, wins, played = initial, 0, 0
     for i in range(1, len(values)):
         prev = values[i-1]
