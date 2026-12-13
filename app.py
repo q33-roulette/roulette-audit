@@ -17,20 +17,13 @@ st.caption("Исследовательский инструмент: равно�
 # ---------- CSS ----------
 st.markdown("""
 <style>
-/* Метрики */
 div[data-testid="stMetricValue"] { font-size: 18px !important; }
 div[data-testid="stMetricLabel"] { font-size: 12px !important; }
 div[data-testid="stMetricDelta"] { font-size: 11px !important; }
 div[data-testid="stMetric"] { padding: 4px 8px !important; }
-
-/* Таблицы */
 div[data-testid="stDataFrame"] { font-size: 12px !important; }
-
-/* Отступы между блоками */
 .block-container { padding-top: 1.2rem; padding-bottom: 1.2rem; }
 hr { margin: 1rem 0 !important; }
-
-/* Заголовки секций */
 h3 { margin-top: 0.8rem !important; margin-bottom: 0.4rem !important; }
 </style>
 """, unsafe_allow_html=True)
@@ -169,8 +162,7 @@ m4.metric("Автокорр. 1", f"{ac[0]:.2f}" if not np.isnan(ac[0]) else "—
 
 st.markdown("---")
 
-# ---------- Графики: 2 колонки ----------
-# Считаем агрегаты
+# ---------- Графики ----------
 n = len(values)
 p0 = 1 / 37
 expected_count = n * p0
@@ -186,7 +178,6 @@ for v in values:
     sec_counts[sector_of(v)] += 1
     col_counts[column_of(v)] += 1
 
-# График 1 и 2 в одной строке
 g1, g2 = st.columns(2)
 
 with g1:
@@ -209,7 +200,6 @@ with g2:
     plt.tight_layout(pad=0.4)
     st.pyplot(fig2, use_container_width=True)
 
-# График 3 и 4 в одной строке
 g3, g4 = st.columns(2)
 
 with g3:
@@ -236,7 +226,7 @@ with g4:
 
 st.markdown("---")
 
-# ---------- Таблицы: 2 колонки ----------
+# ---------- Таблицы ----------
 t1, t2 = st.columns(2)
 
 with t1:
@@ -264,7 +254,7 @@ with t2:
 
 st.markdown("---")
 
-# ---------- Бэктест ----------
+# ---------- Бэктест (округление до 1 знака) ----------
 st.subheader("Бэктест стратегий")
 res = backtest(values)
 bt = pd.DataFrame([
@@ -272,17 +262,11 @@ bt = pd.DataFrame([
      "Финал": v["final"],
      "Выигрышей": v["wins"],
      "Ставок": v["n"],
-     "Винрейт %": round(100*v["wins"]/v["n"], 1) if v["n"] else 0,
+     "Винрейт %": round(100 * v["wins"] / v["n"], 1) if v["n"] else 0,
      "Ожидание %": EXPECTED_WINRATE.get(k, "—"),
      "ROI %": round((v["final"] - 1000) / 1000 * 100, 1)}
     for k, v in res.items()
 ])
-
-bt["Винрейт %"] = bt["Винрейт %"].apply(lambda x: int(x) if float(x).is_integer() else x)
-bt["ROI %"] = bt["ROI %"].apply(lambda x: int(x) if float(x).is_integer() else x)
-bt["Ожидание %"] = bt["Ожидание %"].apply(
-    lambda x: int(x) if isinstance(x, (int, float)) and float(x).is_integer() else x
-)
 
 def highlight_roi(val):
     try:
@@ -302,7 +286,7 @@ st.caption("Ожидаемые винрейты при честном RNG: 48.6%
 
 st.markdown("---")
 
-# ---------- Монте-Карло и Манн–Уитни: 2 колонки ----------
+# ---------- Монте-Карло и Манн–Уитни ----------
 mc_col, mw_col = st.columns(2)
 
 with mc_col:
@@ -312,12 +296,10 @@ with mc_col:
             mc = monte_carlo(10000)
         mc_df = pd.DataFrame([
             {"Стратегия": STRATEGY_NAMES_RU.get(k, k),
-             "Финал": v["final"], "Винрейт %": round(100*v["wins"]/v["n"], 1) if v["n"] else 0}
+             "Финал": v["final"],
+             "Винрейт %": round(100 * v["wins"] / v["n"], 1) if v["n"] else 0}
             for k, v in mc.items()
         ])
-        mc_df["Винрейт %"] = mc_df["Винрейт %"].apply(
-            lambda x: int(x) if float(x).is_integer() else x
-        )
         st.dataframe(mc_df, use_container_width=True, height=350)
         st.caption("На длинной дистанции все стратегии проигрывают.")
 
